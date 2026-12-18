@@ -1,0 +1,1443 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appartements à louer</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha256-YU3qCpj/P06tdPBJGPax0bm6Q1wltfwjsho5TR4+TYc=" crossorigin="">
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha256-Hk4dIpcqOSb0hZjgyvFOP+cEmDXUKKNE/tT542ZbNQg=" crossorigin=""></script>
+<style>
+:root {
+  --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e4e2dc;
+  --accent: #c2410c; --accent-soft: #fff1e8; --good: #15803d; --good-soft: #e8f6ec;
+  --warn: #b45309; --warn-soft: #fdf3e2; --bad: #b91c1c; --chip: #f0eee9;
+  --radius: 12px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#151514; --panel:#1f1f1d; --ink:#eceae4; --muted:#a3a19a; --line:#33322f;
+          --accent:#fb923c; --accent-soft:#3a2415; --good:#4ade80; --good-soft:#15291c;
+          --warn:#fbbf24; --warn-soft:#33270f; --bad:#f87171; --chip:#2a2a27; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+       background: var(--bg); color: var(--ink); }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+header { padding: 18px 24px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+.sub { color: var(--muted); margin-top: 2px; }
+.status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pill { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--chip); }
+.pill.ok { background: var(--good-soft); color: var(--good); }
+.pill.err { background: var(--warn-soft); color: var(--warn); }
+.budget { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 8px; vertical-align: 3px; }
+.budget.in { background: var(--good-soft); color: var(--good); }
+.budget.over { background: var(--warn-soft); color: var(--warn); }
+.commute { font-size: 13px; margin-top: 3px; }
+.commute b { font-weight: 700; }
+.commute.ok b { color: var(--good); } .commute.far b { color: var(--warn); }
+.commute small { color: var(--muted); }
+.ring { font: 700 11px system-ui; text-align: center; background: rgba(255,255,255,.85); border-radius: 6px; }
+#types button, #trip button { padding: 6px 4px; font-size: 13px; }
+.dest { width: 22px; height: 22px; border-radius: 50%; background: #1d4ed8; color: #fff; font: 700 12px/22px system-ui;
+       text-align: center; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+header { position: relative; }
+.live { position: absolute; top: 16px; right: 24px; display: flex; align-items: center; gap: 10px;
+        color: var(--muted); font-size: 12px; text-align: right; }
+.live button { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--accent);
+               background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+.live button:disabled { opacity: .6; cursor: progress; }
+@media (max-width: 700px) { .live { position: static; margin-top: 10px; justify-content: flex-start; text-align: left; } }
+.demo { background: var(--warn-soft); color: var(--warn); padding: 10px 24px; font-weight: 600;
+        border-bottom: 1px solid var(--line); }
+.layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 100px); }
+aside { padding: 16px 18px 40px; border-right: 1px solid var(--line); background: var(--panel);
+        position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+           margin: 18px 0 8px; font-weight: 600; }
+aside h3:first-child { margin-top: 0; }
+.row { display: flex; gap: 8px; align-items: center; }
+.field { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px;
+         background: var(--bg); }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: var(--bg); padding: 6px 8px; cursor: pointer; white-space: nowrap; }
+.toolbar .seg button { padding: 6px 10px; border-radius: 0; border: 0; }
+.legend { position: absolute; bottom: 18px; left: 10px; z-index: 400; background: var(--panel); padding: 6px 10px;
+          border-radius: 8px; box-shadow: var(--shadow); font-size: 12px; display: flex; gap: 8px; align-items: center; }
+.legend i { width: 90px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(22,163,74), rgb(234,179,8), rgb(220,38,38)); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--ink); color: var(--panel); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--bg); padding: 4px 9px; border-radius: 99px;
+        font-size: 12px; cursor: pointer; }
+.chip.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+label.check { display: flex; gap: 8px; align-items: center; padding: 3px 0; cursor: pointer; }
+.reset { margin-top: 18px; width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--line);
+         background: transparent; cursor: pointer; }
+main { min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 20px;
+           border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 500;
+           background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); }
+.toolbar .count { font-weight: 600; margin-right: auto; }
+.toolbar select, .toolbar button { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
+                                   background: var(--panel); cursor: pointer; }
+.content { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.content.list-only { grid-template-columns: 1fr; }
+.content.list-only #mapwrap { display: none; }
+.content.map-only { grid-template-columns: 1fr; }
+.content.map-only #cards { display: none; }
+#cards { padding: 16px 20px 60px; display: grid; gap: 14px;
+         grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; }
+#mapwrap { position: sticky; top: 53px; height: calc(100vh - 53px); border-left: 1px solid var(--line); }
+#map { height: 100%; }
+.nomap { padding: 30px; color: var(--muted); }
+.card { background: var(--panel); border-radius: var(--radius); box-shadow: var(--shadow);
+        overflow: hidden; display: flex; flex-direction: column; border: 2px solid transparent;
+        transition: border-color .15s; }
+.card.hl { border-color: var(--accent); }
+@media (hover: hover) { .card { transition: border-color .15s, transform .15s, box-shadow .15s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,.08); } }
+.card.hidden-item { opacity: .45; }
+.ph { position: relative; aspect-ratio: 16/10; background: linear-gradient(135deg, var(--chip), var(--line)); }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph .noimg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted);
+             font-size: 13px; }
+.badges { position: absolute; top: 8px; left: 8px; display: flex; gap: 5px; flex-wrap: wrap; }
+.badge { font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px;
+         background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.badge.new { background: var(--accent); color: #fff; }
+.card.isnew { border-color: var(--accent); }
+.appeared { font-size: 12px; color: var(--muted); }
+.appeared.fresh { color: var(--accent); font-weight: 700; }
+.dayhead { grid-column: 1/-1; display: flex; align-items: baseline; gap: 8px; margin: 10px 0 -4px;
+           font-weight: 700; font-size: 15px; border-bottom: 2px solid var(--line); padding-bottom: 4px; }
+.dayhead:first-child { margin-top: 0; }
+.dayhead small { font-weight: 500; color: var(--muted); font-size: 12px; }
+.dayhead.fresh { border-bottom-color: var(--accent); color: var(--accent); }
+.sublink { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-weight: 600;
+           cursor: pointer; text-decoration: underline; }
+.badge.drop { background: var(--good); color: #fff; }
+.badge.up { background: var(--bad); color: #fff; }
+.badge.short { background: #b45309; color: #fff; }
+.fav { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border-radius: 99px;
+       border: 0; background: rgba(255,255,255,.92); cursor: pointer; font-size: 18px; line-height: 1;
+       color: #999; box-shadow: var(--shadow); }
+.fav.on { color: #e11d48; }
+.body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.price { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.price small { font-size: 12px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+.old { text-decoration: line-through; color: var(--muted); font-size: 13px; font-weight: 500; margin-left: 6px; }
+.specs { color: var(--ink); }
+.where { color: var(--muted); font-size: 13px; }
+.title { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2;
+         -webkit-box-orient: vertical; overflow: hidden; }
+.feats { display: flex; flex-wrap: wrap; gap: 4px; }
+.feat { font-size: 11px; background: var(--chip); border-radius: 5px; padding: 2px 6px; }
+.foot { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+        border-top: 1px solid var(--line); }
+.go { text-decoration: none; font-weight: 600; font-size: 12px; padding: 5px 9px; border-radius: 7px;
+      background: var(--accent-soft); color: var(--accent); }
+.go.alt { background: var(--chip); color: var(--ink); font-weight: 500; }
+.hide { margin-left: auto; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 12px; }
+.age { font-size: 12px; color: var(--muted); }
+.empty { grid-column: 1/-1; padding: 50px 20px; text-align: center; color: var(--muted); }
+/* price tags on the map: the border colour is the €/m² (green = cheap for its size) */
+.pt { position: absolute; left: 0; top: 0; transform: translate(-50%, calc(-100% - 6px)); white-space: nowrap;
+      font: 700 12px/1 system-ui, sans-serif; color: #1d1d1b; background: #fff; padding: 4px 7px;
+      border-radius: 8px; border: 2px solid var(--c); box-shadow: 0 1px 3px rgba(0,0,0,.35); cursor: pointer; }
+.pt::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -6px;
+      border: 6px solid transparent; border-bottom: 0; border-top-color: var(--c); }
+.pt.approx { border-style: dashed; opacity: .82; }
+.pt.new::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent); margin-right: 4px; vertical-align: 1px; }
+.pt.fav { background: #fde7ea; }
+.pt.on, .pt:hover { background: #1d1d1b; color: #fff; z-index: 2; }
+.pt.seen:not(.on) { opacity: .6; }
+.pop { width: 230px; }
+.pop .pimg { display: block; width: calc(100% + 24px); margin: -10px -12px 8px; height: 140px; object-fit: cover;
+      border-radius: 12px 12px 0 0; background: var(--chip); }
+.pop .pprice { font: 800 18px/1.2 system-ui, sans-serif; }
+.pop .pprice small { font-weight: 500; font-size: 12px; color: var(--muted); }
+.pop .pspec { color: var(--muted); margin: 2px 0 4px; }
+.pop .pscore { float: right; font: 800 13px/1 system-ui; color: #fff; padding: 5px 6px; border-radius: 7px; margin-left: 6px; }
+.pop .pscore.s-hi { background: #15803d; } .pop .pscore.s-mid { background: #b45309; } .pop .pscore.s-lo { background: #b91c1c; }
+.pop .pres { margin: 6px 0; font-size: 12px; color: var(--ink); max-height: 5.6em; overflow: hidden; }
+.pop .pact { display: flex; gap: 6px; margin-top: 8px; }
+.pop .pact a, .pop .pact button { flex: 1; text-align: center; font: 600 12px system-ui; padding: 7px 6px; border-radius: 8px;
+      text-decoration: none; border: 0; cursor: pointer; background: var(--accent); color: #fff; }
+.pop .pact button { background: var(--chip); color: var(--ink); }
+.leaflet-popup-content-wrapper { border-radius: 12px; overflow: hidden; }
+.score { position: absolute; bottom: 8px; left: 8px; font: 800 15px/1 system-ui; padding: 6px 8px; border-radius: 8px;
+         color: #fff; box-shadow: var(--shadow); }
+.score small { font-size: 10px; font-weight: 600; opacity: .85; margin-left: 2px; }
+.score.s-hi { background: #15803d; } .score.s-mid { background: #b45309; } .score.s-lo { background: #b91c1c; }
+.iasum { font-size: 13px; background: var(--chip); border-radius: 8px; padding: 7px 9px; }
+.iasum b { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 4px; }
+.alerts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.alerts li { font-size: 12px; background: var(--warn-soft); color: var(--warn); border-radius: 6px; padding: 4px 8px; }
+.alerts li::before { content: '⚠ '; }
+details.more { font-size: 13px; }
+details.more summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 12px; }
+details.more[open] summary { margin-bottom: 6px; }
+.pc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.pc ul { margin: 2px 0 0; padding-left: 16px; } .pc li { margin: 1px 0; }
+.pc .plus b { color: var(--good); } .pc .minus b { color: var(--bad); }
+.pc b { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+.desc { white-space: pre-line; line-height: 1.5; max-height: 420px; overflow-y: auto; padding: 8px 10px;
+        background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+.desc.cut::after { content: ' … (texte coupé par le site, la fiche complète sera lue à la prochaine recherche)'; color: var(--muted); font-style: italic; }
+.fiche { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.iameta { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.leaflet-popup-content { margin: 10px 12px; font: 13px/1.4 system-ui, sans-serif; }
+/* the phone app (?appli=1): full-screen map, filters in a drawer */
+#filtersBtn, #asideClose, #scrim { display: none; }
+body.app header, body.app #demo, body.app #csv, body.app #view [data-v="both"] { display: none; }
+body.app .layout { display: block; min-height: 0; }
+body.app .toolbar { position: sticky; top: 0; z-index: 1000; padding: 8px 10px; gap: 8px; }
+body.app #filtersBtn { display: inline-block; font-weight: 600; }
+body.app #filtersBtn.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+body.app aside { position: fixed; top: 0; left: 0; bottom: 0; width: min(86vw, 340px); height: auto; z-index: 3000;
+      transform: translateX(-105%); transition: transform .2s ease; box-shadow: 0 0 30px rgba(0,0,0,.3); padding-top: 10px; }
+body.app.filters-open aside { transform: none; }
+body.app.filters-open #scrim { display: block; position: fixed; inset: 0; z-index: 2999; background: rgba(0,0,0,.35); }
+body.app #asideClose { display: block; position: sticky; top: 0; z-index: 1; width: 100%; margin: 0 0 6px; padding: 10px;
+      border-radius: 10px; border: 0; background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
+body.app .content.map-only #mapwrap { position: relative; top: 0; height: calc(100dvh - var(--tb, 52px)); border: 0; order: 0; }
+body.app .legend { top: 10px; bottom: auto; left: auto; right: 10px; font-size: 11px; }
+body.app .legend span { display: none; }
+body.app[data-view="map-only"] #sort { display: none; }
+body.app .toolbar .count { margin-right: auto; }
+.leaflet-popup-content a { font-weight: 600; }
+@media (max-width: 1100px) {
+  .content { grid-template-columns: 1fr; }
+  #mapwrap { position: relative; top: 0; height: 55vh; order: -1; border-left: 0;
+             border-bottom: 1px solid var(--line); }
+}
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; }
+  aside { position: relative; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+.chip.line{border-left:4px solid var(--lc)}
+/* filters in use, each removable, under the toolbar */
+.active { flex-basis: 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.active:empty { display: none; }
+.active button { flex: none; border: 1px solid var(--line); background: var(--panel); border-radius: 99px;
+                 padding: 3px 6px 3px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.active button::after { content: '✕'; margin-left: 6px; color: var(--muted); font-size: 11px; }
+.active button:hover { border-color: var(--accent); }
+/* notifications chosen in the page */
+.notif { margin-top: 22px; padding: 12px; border-radius: 10px; background: var(--accent-soft);
+         border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.notif h3 { margin: 0 0 6px; color: var(--accent); }
+.notif .now { font-size: 13px; margin-bottom: 8px; }
+.notif .now b { color: var(--accent); }
+.notif select { padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); }
+.notif .nbtn { width: 100%; margin: 8px 0 6px; padding: 8px; border: 0; border-radius: 8px; background: var(--accent);
+               color: #fff; font-weight: 700; cursor: pointer; }
+.notif .nlink { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline;
+                font-size: 12px; }
+.notif .others { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.notif .ok { color: var(--good); font-weight: 600; font-size: 12px; }
+.notif .err { color: var(--bad); font-weight: 600; font-size: 12px; }
+#notifBtn { display: none; }
+body.served #notifBtn { display: inline-block; }
+.more { grid-column: 1/-1; height: 1px; }
+.lmode{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;margin:10px 0 5px;color:var(--muted)}
+.lmode .all{font-size:11px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:inherit;cursor:pointer}
+.lmode .all.on{background:var(--ink);color:var(--panel)}
+details.lbus summary{cursor:pointer;list-style:none}
+details.lbus summary .lmode{display:inline-flex;margin:10px 0 5px}
+details.lbus .field{margin:4px 0 6px}
+.chip.line.on{background:var(--lc);border-color:var(--lc);color:#fff}
+.hint{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.35}
+.cities{display:flex;gap:6px;margin-bottom:6px;font-size:13px}
+.cities a,.cities b{padding:3px 10px;border-radius:999px;border:1px solid var(--line, #d6d3cc);text-decoration:none;color:inherit}
+.cities b{background:var(--ink, #1d1d1b);color:var(--bg, #fff);border-color:transparent}
+/* ====================================================================== design */
+[hidden] { display: none !important; }
+:root { --accent: #0f766e; --accent-soft: #e6f4f2; --ink: #16181d; --muted: #667085; --line: #e6e8ec;
+        --bg: #f4f5f7; --panel: #fff; --chip: #f0f2f5; --radius: 14px;
+        --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08); --new: #e8590c; }
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #2dd4bf; --accent-soft: #10302c; --ink: #eceef2; --muted: #98a2b3; --line: #2b2f36;
+          --bg: #111317; --panel: #1a1d22; --chip: #23272e; --new: #ff8a4c; }
+}
+header { padding: 12px 24px 10px; }
+.topbar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #fff;
+               display: grid; place-items: center; font-size: 20px; font-weight: 700; }
+header h1 { font-size: 18px; font-weight: 700; }
+.cities { margin: 0; gap: 4px; background: var(--chip); padding: 3px; border-radius: 999px; }
+.cities a, .cities b { border: 0; padding: 5px 14px; font-weight: 600; font-size: 13px; }
+.cities b { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.cities a:hover { color: var(--accent); }
+.live { position: static; margin-left: auto; }
+.live button { background: var(--accent); border-color: var(--accent); border-radius: 999px; padding: 8px 16px; }
+.sub { margin-top: 8px; font-size: 13px; line-height: 1.9; }
+.sublink { color: var(--accent); text-decoration: none; background: var(--accent-soft); padding: 2px 9px;
+           border-radius: 999px; font-weight: 600; }
+.sites { margin-top: 4px; font-size: 12px; color: var(--muted); }
+.sites summary { cursor: pointer; width: fit-content; }
+.sites summary b { color: var(--bad); }
+.sites .status { margin-top: 6px; }
+.layout { grid-template-columns: 300px 1fr; }
+aside { padding: 0; display: flex; flex-direction: column; }
+.aside-head { display: none; }
+.grp { border-bottom: 1px solid var(--line); padding: 0 18px; }
+.grp > summary { list-style: none; cursor: pointer; padding: 14px 0; font-weight: 700; font-size: 14px;
+                 display: flex; align-items: baseline; gap: 8px; }
+.grp > summary::-webkit-details-marker { display: none; }
+.grp > summary::after { content: '⌄'; margin-left: auto; color: var(--muted); transition: transform .15s; }
+.grp[open] > summary::after { transform: rotate(180deg); }
+.grp > summary em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--accent);
+                    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.grp[open] { padding-bottom: 14px; }
+.grp h3 { margin: 12px 0 6px; font-size: 11px; }
+.grp > h3:first-of-type { margin-top: 0; }
+.seg { border-radius: 10px; background: var(--chip); border: 0; padding: 3px; gap: 3px; }
+.seg button { border-radius: 8px; background: transparent; padding: 6px 6px; font-size: 13px; }
+.seg button + button { border-left: 0; }
+.seg button.on { background: var(--panel); color: var(--ink); font-weight: 700; box-shadow: var(--shadow); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.field { border-radius: 10px; padding: 8px 10px; background: var(--panel); }
+.field:focus, .search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.notif { margin: 16px 18px; }
+.aside-foot { position: sticky; bottom: 0; margin-top: auto; display: flex; gap: 8px; padding: 12px 18px;
+              background: var(--panel); border-top: 1px solid var(--line); z-index: 2; }
+.aside-foot .reset { margin: 0; width: auto; flex: none; border-radius: 10px; padding: 9px 14px; }
+.aside-foot .show { flex: 1; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 700;
+                    padding: 9px 12px; cursor: pointer; }
+.toolbar { gap: 8px; padding: 10px 20px; }
+.toolbar .count { margin-right: 0; font-size: 15px; }
+.toolbar .search { flex: 1 1 200px; max-width: 340px; }
+.toolbar .search input { width: 100%; padding: 8px 12px 8px 32px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23667085' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 11px center; }
+.sortbox { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: var(--muted); }
+.toolbar select, .toolbar button { border-radius: 999px; padding: 7px 12px; }
+.toolbar .seg { border-radius: 999px; }
+.toolbar .seg button { border-radius: 999px; padding: 5px 12px; }
+#cards { gap: 16px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.card { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.card.isnew { border-color: var(--new); box-shadow: 0 0 0 1px var(--new); }
+.card .ph { aspect-ratio: 4/3; }
+.card .ph::after { content: ''; position: absolute; inset: auto 0 0 0; height: 40%;
+                   background: linear-gradient(transparent, rgba(0,0,0,.35)); pointer-events: none; }
+.badge { border-radius: 999px; padding: 3px 9px; }
+.badge.new { background: var(--new); }
+.score { z-index: 1; }
+.body { padding: 12px 14px; gap: 5px; }
+.price { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.price small { font-weight: 500; }
+.specs { font-weight: 600; font-size: 14px; }
+.where::before { content: '📍 '; }
+.go { border-radius: 999px; }
+.dayhead.fresh { border-bottom-color: var(--new); color: var(--new); }
+.appeared.fresh { color: var(--new); }
+.active button { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+/* map: groups of price tags */
+.cl-icon { background: none; border: 0; }
+.cl { width: 38px; height: 38px; border-radius: 50%; background: var(--accent); color: #fff; font: 700 13px/32px system-ui;
+      text-align: center; border: 3px solid rgba(255,255,255,.9); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
+.cl.big { width: 46px; height: 46px; line-height: 40px; }
+/* the phone app: floating list/map switch, filters as a full sheet */
+#flip { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 1500; border: 0;
+        border-radius: 999px; padding: 12px 22px; background: var(--ink); color: var(--panel); font-weight: 700;
+        box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: pointer; font-size: 15px; }
+body.app #view { display: none; }
+body.app .toolbar .search { order: 5; flex-basis: 100%; max-width: none; }
+body.app[data-view="map-only"] .sortbox, body.app[data-view="map-only"] .toolbar .search { display: none; }
+body.app aside { width: 100vw; max-width: 460px; }
+body.app .aside-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px;
+                       position: sticky; top: 0; background: var(--panel); z-index: 3; border-bottom: 1px solid var(--line);
+                       font-size: 17px; }
+body.app .aside-head button { border: 0; background: var(--chip); width: 34px; height: 34px; border-radius: 50%;
+                              cursor: pointer; font-size: 15px; }
+body.app #asideClose { display: block; position: static; width: auto; margin: 0; border-radius: 10px; }
+body.app #cards { padding: 12px 12px 90px; }
+@media (max-width: 760px) {
+  header { padding: 10px 14px; }
+  .live { margin-left: 0; width: 100%; }
+  .toolbar { padding: 8px 12px; }
+  .toolbar .search { flex-basis: 100%; max-width: none; order: 5; }
+  #cards { padding: 12px; }
+}
+
+/* the computer's screen, unlocked from the phone to pass a captcha over remote desktop */
+#pcBtn { display: none; }
+body.pc-ok #pcBtn { display: inline-block; }
+#pcBtn.alert { background: #fef3c7; border-color: #f59e0b; }
+.pcbanner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 20px 10px; padding: 10px 12px;
+            border-radius: 12px; background: #fef3c7; color: #78350f; font-size: 14px; }
+body.app .pcbanner { margin: 0 10px 8px; }
+.pcbanner b { font-weight: 700; }
+.pcbanner #pcBannerX { margin-left: 0; background: transparent; color: #78350f; padding: 4px 6px; font-size: 16px; }
+.pcbanner button { margin-left: auto; border: 0; border-radius: 9px; padding: 7px 12px; background: #b45309;
+                   color: #fff; font-weight: 700; cursor: pointer; }
+#pcSheet { position: fixed; inset: 0; z-index: 4000; background: rgba(0,0,0,.35); display: flex;
+           align-items: flex-end; justify-content: center; }
+#pcSheet .box { width: min(480px, 100%); background: var(--panel); color: var(--ink); border-radius: 18px 18px 0 0;
+                padding: 18px 18px 26px; box-shadow: 0 -8px 30px rgba(0,0,0,.2); }
+@media (min-width: 700px) { #pcSheet { align-items: center; } #pcSheet .box { border-radius: 18px; } }
+#pcSheet h3 { margin: 0 0 4px; font-size: 18px; display: flex; align-items: center; }
+#pcSheet h3 button { margin-left: auto; border: 0; background: var(--chip); border-radius: 50%; width: 32px; height: 32px;
+                     cursor: pointer; color: var(--ink); }
+#pcState { margin: 10px 0 14px; padding: 12px; border-radius: 12px; background: var(--chip); font-weight: 600; }
+#pcState.locked { background: #fee2e2; color: #991b1b; }
+#pcState.open { background: var(--good-soft); color: var(--good); }
+#pcSheet .acts { display: flex; gap: 8px; }
+#pcSheet .acts button { flex: 1; border: 0; border-radius: 12px; padding: 12px; font-weight: 700; font-size: 15px; cursor: pointer; }
+#pcUnlock { background: var(--accent); color: #fff; }
+#pcLock { background: var(--chip); color: var(--ink); }
+#pcSheet .acts button:disabled { opacity: .45; cursor: default; }
+#pcSheet .hint { margin: 12px 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+#pcWait { margin: 0 0 6px; font-size: 14px; }
+#pcMsg { margin-top: 10px; font-size: 13px; }
+</style>
+</head>
+<body>
+<script id="data" type="application/json">/*__DATA__*/null</script>
+<div id="demo" class="demo" hidden>Données de démonstration fictives : lancez <code>python -m bcn_pisos</code> pour récupérer les vraies annonces.</div>
+<header>
+  <div class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true">⌂</span><h1 id="h1">Appartements à louer</h1></div>
+    <nav class="cities" id="cities" hidden></nav>
+    <div class="live" id="live" hidden><span id="liveMsg"></span><button id="liveBtn">Lancer une recherche</button></div>
+  </div>
+  <div class="sub" id="sub"></div>
+  <details class="sites"><summary id="statusSum">État des sites</summary><div class="status" id="status"></div></details>
+</header>
+<div class="layout">
+  <aside>
+    <div class="aside-head"><b>Filtres</b><button id="asideX" aria-label="Fermer">✕</button></div>
+    <details class="grp" open data-g="budget"><summary>Budget et logement<em data-sum="budget"></em></summary>
+      <h3>Loyer (€/mois)</h3>
+      <div class="row">
+        <input class="field" id="pmin" type="number" min="0" step="50" placeholder="min" inputmode="numeric">
+        <input class="field" id="pmax" type="number" min="0" step="50" placeholder="max" inputmode="numeric">
+      </div>
+      <h3>Type de logement</h3>
+      <div class="seg" id="types"></div>
+      <label class="check" id="typePlusBox"><input type="checkbox" id="typePlus"> <span id="typePlusLab">et plus grands</span></label>
+      <h3>Surface minimum (m²)</h3>
+      <input class="field" id="smin" type="number" min="0" step="5" placeholder="ex. 40" inputmode="numeric">
+      <h3>Ameublement</h3>
+      <div class="seg" id="meuble"></div>
+      <label class="check" id="meubleInconnuBox"><input type="checkbox" id="meubleInconnu"> garder les annonces qui ne le disent pas</label>
+    </details>
+    <details class="grp" open data-g="trajet"><summary>Trajet et transports<em data-sum="trajet"></em></summary>
+      <h3 id="tripTitle">Trajet</h3>
+      <div class="seg" id="trip"></div>
+      <div class="seg" id="tripMode" hidden style="margin-top:6px"></div>
+      <div class="hint" id="tripHint" hidden></div>
+      <h3 id="walkTitle" hidden>À pied d’un arrêt (max.)</h3>
+      <div class="seg" id="walk" hidden></div>
+      <h3 id="linesTitle" hidden>Lignes</h3>
+      <div class="chips" id="lines" hidden></div>
+      <div class="hint" id="linesHint" hidden>Choisissez une ou plusieurs lignes : le filtre « à pied » et le tri
+        « plus près d’un arrêt » ne comptent alors que leurs arrêts.</div>
+    </details>
+    <details class="grp" data-g="quartiers" id="distGrp"><summary><span id="distTitle">Quartiers</span><em data-sum="quartiers"></em></summary>
+      <div class="chips" id="districts"></div>
+    </details>
+    <details class="grp" open data-g="nouv"><summary>Nouveautés<em data-sum="nouv"></em></summary>
+      <h3>Apparues depuis</h3>
+      <div class="chips" id="since"></div>
+      <label class="check" style="margin-top:6px">ou depuis le <input class="field" id="sinceDate" type="date" style="width:auto;flex:1"></label>
+      <div class="hint">Date de publication sur le site quand il la donne, sinon le jour où l’appli l’a trouvée.</div>
+      <label class="check"><input type="checkbox" id="onlyDrop"> Seulement les baisses de prix</label>
+    </details>
+    <details class="grp" open data-g="qualite"><summary>Qualité et avis IA<em data-sum="qualite"></em></summary>
+      <h3 id="iaTitle">Score IA minimum</h3>
+      <div class="seg" id="iamin"></div>
+      <label class="check" id="noAlertBox"><input type="checkbox" id="noAlert"> Sans alerte de l’IA</label>
+      <label class="check" id="noShortBox" title="Spotahome, HousingAnywhere… et ce que l'IA juge temporaire"><input type="checkbox" id="noShort"> Masquer Spotahome et le court terme <span id="noShortN"></span></label>
+    </details>
+    <details class="grp" data-g="equip"><summary>Équipements<em data-sum="equip"></em></summary>
+      <div class="chips" id="feats"></div>
+    </details>
+    <details class="grp" data-g="mes"><summary>Mes annonces<em data-sum="mes"></em></summary>
+      <label class="check"><input type="checkbox" id="onlyFav"> Seulement mes favoris ♥</label>
+      <label class="check"><input type="checkbox" id="showHidden"> Montrer aussi les annonces masquées</label>
+    </details>
+    <details class="grp" data-g="sites"><summary>Sites<em data-sum="sites"></em></summary>
+      <div id="sources"></div>
+    </details>
+    <div class="notif" id="notif" hidden>
+      <h3>🔔 Notifications</h3>
+      <div class="now" id="notifNow">…</div>
+      <label class="check">Note IA minimum
+        <select id="notifScore"><option value="0">aucune</option><option>50</option><option>60</option><option>70</option><option>80</option></select></label>
+      <label class="check"><input type="checkbox" id="notifDrops" checked> aussi les baisses de prix</label>
+      <button class="nbtn" id="notifSave">Notifier selon les filtres ci-dessus</button>
+      <button class="nlink" id="notifAll">toutes les nouvelles annonces</button> ·
+      <button class="nlink" id="notifOff">aucune pour cette ville</button>
+      <div class="hint">Les filtres de cette page (loyer, logement, meublé, trajet, arrêt, quartiers, sites,
+        équipements, court terme…) sont enregistrés sur l’ordinateur : seules les annonces qui les passent
+        sont envoyées au téléphone. La recherche par mot et les favoris ne comptent pas.</div>
+      <div class="others" id="notifOthers"></div>
+    </div>
+    <div class="aside-foot">
+      <button class="reset" id="reset">Réinitialiser</button>
+      <button class="show" id="asideClose">Voir les annonces</button>
+    </div>
+  </aside>
+  <main>
+    <div class="toolbar">
+      <button id="filtersBtn">☰ Filtres</button>
+      <div class="search"><input id="q" type="search" placeholder="Rue, quartier, mot…" aria-label="Rechercher"></div>
+      <span class="count" id="count"></span>
+      <button id="notifBtn" title="Notifications envoyées au téléphone" aria-label="Notifications">🔔</button>
+      <button id="pcBtn" title="Écran du PC (pour passer un captcha à distance)" aria-label="Écran du PC">🖥</button>
+      <label class="sortbox"><span>Trier</span><select id="sort" aria-label="Trier">
+        <option value="ia">Meilleur score IA</option>
+        <option value="new">Plus récentes</option>
+        <option value="value">Meilleur rapport note IA / loyer</option>
+        <option value="trip">Trajet le plus court</option>
+        <option value="velo">Trajet à vélo le plus court</option>
+        <option value="walk">Plus près d’un arrêt</option>
+        <option value="price">Loyer croissant</option>
+        <option value="-price">Loyer décroissant</option>
+        <option value="m2">€/m² croissant</option>
+        <option value="-size">Plus grandes</option>
+        <option value="drop">Plus fortes baisses de prix</option>
+      </select></label>
+      <div class="seg" id="view">
+        <button data-v="both">Liste + carte</button><button data-v="list-only">Liste</button><button data-v="map-only">Carte</button>
+      </div>
+      <button id="csv" title="Exporter la liste filtrée (tableur)">⤓ CSV</button>
+      <div class="active" id="active"></div>
+      <div class="pcbanner" id="pcBanner" hidden><span id="pcBannerTxt"></span><button id="pcBannerBtn">🖥 Écran du PC</button><button id="pcBannerX" title="Masquer ce message (il revient si un site bloque de nouveau)" aria-label="Masquer">✕</button></div>
+    </div>
+    <div class="content" id="content">
+      <div id="cards"></div>
+      <div id="mapwrap"><div id="map"></div><div class="legend">€/m² bas <i></i> élevé · <span style="opacity:.6">pointillé = position approx.</span></div></div>
+      <div id="scrim"></div>
+    </div>
+    <button id="flip" hidden></button>
+    <div id="pcSheet" hidden role="dialog" aria-label="Écran du PC"><div class="box">
+      <h3>🖥 Écran du PC <button id="pcClose" aria-label="Fermer">✕</button></h3>
+      <div id="pcWait"></div>
+      <div id="pcState">…</div>
+      <div class="acts"><button id="pcUnlock">🔓 Déverrouiller</button><button id="pcLock">🔒 Verrouiller</button></div>
+      <div id="pcMsg"></div>
+      <p class="hint">Le bureau à distance (Windows App) ne se connecte que si l’écran est déverrouillé.
+        Déverrouillez, connectez-vous dans les 5 minutes et passez la vérification dans Chrome :
+        la recherche reprend d’elle-même. Ensuite, reverrouillez (sinon l’écran se reverrouille après
+        5 minutes sans activité).</p>
+    </div></div>
+  </main>
+</div>
+<script>
+(() => {
+const DATA = JSON.parse(document.getElementById('data').textContent || 'null') || {listings: [], districts: [], labels: {}};
+const L_ = DATA.listings;
+const LABELS = DATA.labels || {};
+const FEATS = ['ascenseur', 'terrasse', 'balcon', 'climatisation', 'parking', 'extérieur', 'animaux acceptés'];   // meublé: its own filter
+const VILLE = DATA.ville || {nom: 'Barcelone', centre: [41.395, 2.165]};
+const TP = DATA.transports, NET = DATA.reseau || [];
+const MODE_ICON = {tram: '🚊', metro: '🚇', train: '🚆', bus: '🚌', funiculaire: '🚠', velo: '🚲'};
+const MODE_LABEL = {tram: 'tram', metro: 'métro', train: 'train', bus: 'bus', funiculaire: 'funiculaire', velo: 'vélo partagé'};
+const MODE_GROUP = {tram: 'Tram', metro: 'Métro', train: 'Train', bus: 'Bus', funiculaire: 'Funiculaire', velo: 'Vélo'};
+const PRINCIPAL = (TP && (TP.principal || TP.types)) || [];
+const refOf = id => String(id).includes(':') ? String(id).split(':').slice(1).join(':') : String(id);
+const CENTROIDS = VILLE.quartiers || {
+  'Ciutat Vella': [41.3815, 2.1765], 'Eixample': [41.3925, 2.1630], 'Sants-Montjuïc': [41.3735, 2.1420],
+  'Les Corts': [41.3855, 2.1305], 'Sarrià-Sant Gervasi': [41.4030, 2.1310], 'Gràcia': [41.4045, 2.1555],
+  'Horta-Guinardó': [41.4200, 2.1630], 'Nou Barris': [41.4395, 2.1770], 'Sant Andreu': [41.4340, 2.1900],
+  'Sant Martí': [41.4080, 2.2000]
+};
+// favourites, hidden listings and filters, kept per search ('bcnpisos.' alone: the first one, Barcelona)
+const PREFIX = 'bcnpisos.' + (DATA.recherche && DATA.recherche !== 'barcelone' ? DATA.recherche + '.' : '');
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(PREFIX + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch {} }
+};
+let favs = new Set(store.get('favs', []));
+let hidden = new Set(store.get('hidden', []));
+let seen = new Set(store.get('seen', []));   // popups already opened: their tag is paler
+const HAS_IA = L_.some(d => d.ia && d.ia.score != null);
+const DEFAULT_F = {
+  pmin: '', pmax: '', type: 'all', typePlus: true, since: 'all', sinceDate: '', tmax: (DATA.trajet && DATA.trajet.minutes_max) || 0, smin: '', districts: [], sources: Object.keys(LABELS),
+  walk: (TP && TP.exiger && TP.marche_max_min) || 0, lines: [], meuble: 'all', meubleInconnu: true, tripMode: 'tc',
+  onlyDrop: false, onlyFav: false, showHidden: false, noAlert: false, noShort: true, iamin: 0, feats: [], q: '',
+  sort: HAS_IA ? 'ia' : 'new', view: 'both'
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+let F = Object.assign(clone(DEFAULT_F), store.get('filters', {}));
+const APP = new URLSearchParams(location.search).has('appli');   // the Android app: map first
+if (APP) { document.body.classList.add('app'); if (F.view !== 'list-only' || !sessionStorage.getItem('bcnApp')) F.view = 'map-only';
+           sessionStorage.setItem('bcnApp', '1'); }
+// the lines of the network, once each (a line has one entry per direction in OpenStreetMap)
+const LINES = NET.map(l => ({id: l.id, ref: l.ref, mode: l.mode, couleur: l.couleur, nom: l.nom}));
+const LINE = Object.fromEntries(LINES.map(l => [l.id, l]));
+F.lines = (F.lines || []).filter(id => LINE[id]);
+const HAS_ITIN = L_.some(d => d.itineraire && (d.itineraire.tc || d.itineraire.velo));
+const HAS_BIKE = L_.some(d => d.itineraire && d.itineraire.velo);
+if (!HAS_BIKE) F.tripMode = 'tc';
+F.feats = (F.feats || []).filter(f => f !== 'meublé');
+// sites added since the filters were saved (new agencies...) are ticked, not silently left out
+{ const all = Object.keys(LABELS), known = F.knownSources || [];
+  F.sources = [...new Set([...F.sources.filter(x => all.includes(x)), ...all.filter(x => !known.includes(x))])];
+  F.knownSources = all; }
+// earlier filters: "T2" alone, "2 ch.+", "T4 et +"; "Nouvelles uniquement"
+// a type always means "this size or bigger" unless the box is unticked afterwards
+{ const old = {studio: 'r0', t2: 'r1', t3: 'r2', more: 'r2', t4: 'r3'}[F.type];
+  if (old) F.type = old;
+  if (!store.get('typePlusSeen', false)) { F.typePlus = true; store.set('typePlusSeen', true); }
+  if (F.onlyNew) F.since = 'run';
+  delete F.onlyNew; }
+if (HAS_IA && !store.get('iaSeen', false)) { F.sort = 'ia'; store.set('iaSeen', true); }   // first time scores exist
+// the transport filter was just made a requirement (config `exiger`): turned on once, even over saved filters
+if (TP && TP.exiger && !store.get('exigerSeen', false)) { F.walk = TP.marche_max_min || 10; store.set('exigerSeen', true); }
+
+const $ = id => document.getElementById(id);
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) n.append(c instanceof Node ? c : document.createTextNode(c));
+  return n;
+}
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : null;
+const eur = v => v == null ? '–' : Math.round(v).toLocaleString('fr-FR') + ' €';
+const norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function ago(iso) {
+  if (!iso) return '';
+  const d = (Date.now() - new Date(iso)) / 864e5;
+  if (d < 1) return "vue aujourd'hui";
+  if (d < 2) return 'vue hier';
+  return `vue il y a ${Math.floor(d)} j`;
+}
+// when a listing went online (d.apparue): the site's publication date, else when it was first seen;
+// d.apparue_avant: already online the first time its site was read, so only "before that day"
+const dayStart = (t = new Date()) => new Date(t.getFullYear(), t.getMonth(), t.getDate());
+const daysAgo = iso => Math.round((dayStart() - dayStart(new Date(iso))) / 864e5);
+const fmtDay = iso => new Date(iso).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'});
+function sinceStart(k) {
+  if (k === 'today') return dayStart();
+  if (k === '7' || k === '30') return new Date(dayStart() - (+k - 1) * 864e5);
+  if (k === 'date' && F.sinceDate) return new Date(F.sinceDate + 'T00:00');
+  return null;
+}
+const appearedSince = (d, start) => !!(start && d.apparue && !d.apparue_avant && new Date(d.apparue) >= start);
+// furnished or not; "(selon l'IA)" when the AI, reading the whole listing, corrected the keyword rules
+const meubleLabel = d => d.meuble ? d.meuble + (d.meuble_auto && d.meuble_auto !== d.meuble ? ' (selon l’IA)' : '') : null;
+function appearedLabel(d) {
+  if (!d.apparue) return '';
+  if (d.apparue_avant) return `en ligne avant le ${fmtDay(d.apparue)}`;
+  const n = daysAgo(d.apparue);
+  return n <= 0 ? 'apparue aujourd’hui' : n === 1 ? 'apparue hier'
+    : n < 7 ? `apparue il y a ${n} jours (${fmtDay(d.apparue)})` : `apparue le ${fmtDay(d.apparue)}`;
+}
+function dayBucket(d) {
+  if (!d.apparue || d.apparue_avant) return ['Déjà en ligne à la première recherche', 'date de publication inconnue'];
+  const n = daysAgo(d.apparue);
+  return n <= 0 ? ['Aujourd’hui', ''] : n === 1 ? ['Hier', ''] : n < 7 ? ['Cette semaine', '2 à 6 jours']
+    : n < 30 ? ['Ce mois-ci', '7 à 29 jours'] : ['Plus anciennes', '30 jours et plus'];
+}
+
+// ------------------------------------------------------------------ header
+if (DATA.demo) $('demo').hidden = false;
+document.title = `Appartements à louer · ${VILLE.nom}`;
+$('h1').textContent = `Appartements à louer · ${VILLE.nom}`;
+if ((DATA.recherches || []).length > 1 && location.protocol.startsWith('http')) {
+  $('cities').hidden = false;
+  DATA.recherches.forEach(r => $('cities').append(r.id === DATA.recherche ? el('b', {}, r.nom)
+    : el('a', {href: `../${encodeURIComponent(r.id)}/`}, r.nom)));
+}
+const nNew = L_.filter(d => d.is_new).length;
+const gen = DATA.generated ? new Date(DATA.generated).toLocaleString('fr-FR', {dateStyle: 'medium', timeStyle: 'short'}) : '–';
+$('sub').append(`Mis à jour le ${gen} · ${L_.length} annonces actives · `);
+{
+  const link = (n, txt, since) => n ? el('button', {class: 'sublink', title: 'Afficher seulement celles-ci',
+    onclick: () => { F.since = since; F.sort = 'new'; update(); }}, txt) : txt;
+  const nDay = L_.filter(d => appearedSince(d, sinceStart('today'))).length;
+  const nWeek = L_.filter(d => appearedSince(d, sinceStart('7'))).length;
+  $('sub').append(link(nNew, `${nNew} nouvelle${nNew > 1 ? 's' : ''} depuis la dernière recherche`, 'run'), ' · ',
+    link(nDay, `${nDay} apparue${nDay > 1 ? 's' : ''} aujourd’hui`, 'today'), ' · ',
+    link(nWeek, `${nWeek} en 7 jours`, '7'));
+}
+const TR = DATA.trajet, IDEAL = DATA.criteria && DATA.criteria.prix_ideal;
+if (TR || IDEAL || (TP && TP.exiger)) {
+  const c = DATA.criteria || {};
+  const kind = c.chambres_max === 0 ? 'studio' : c.chambres_max === 1 ? (c.chambres_min ? 'T2' : 'studio ou T2')
+    : c.chambres_min && c.chambres_max == null ? `T${c.chambres_min + 1} et +` : '';
+  $('sub').append(el('br'), [kind, c.prix_max ? `jusqu’à ${eur(c.prix_max)}` : null, IDEAL ? `idéal ${eur(IDEAL)}` : null,
+    TR ? `trajet vers ${TR.nom}` : null,
+    TP && TP.exiger ? `près d’un arrêt de ${PRINCIPAL.map(t => MODE_LABEL[t] || t).join(' ou ')}` : null,
+    c.exclure_location_temporaire ? 'longue durée' : null].filter(Boolean).join(' · '));
+}
+const rep = (DATA.run && DATA.run.report) || {};
+for (const [src, r] of Object.entries(rep.sources || {})) {
+  const ok = r.statut === 'ok';
+  $('status').append(el('span', {class: 'pill ' + (ok ? 'ok' : 'err'), title: r.message || ''},
+    `${LABELS[src] || src} : ${ok ? r.gardees + ' annonces' : (r.statut === 'non configuré' ? 'non configuré' : 'échec')}`));
+}
+{
+  const srcs = Object.entries(rep.sources || {}), bad = srcs.filter(([, r]) => r.statut !== 'ok' && r.statut !== 'non configuré');
+  $('statusSum').replaceChildren(`${srcs.length} sites lus`,
+    ...(bad.length ? [' · ', el('b', {}, `⚠ ${bad.map(([k]) => LABELS[k] || k).join(', ')} en échec`)] : [' · tout va bien']));
+}
+if (DATA.ia) {
+  const n = L_.filter(d => d.ia && d.ia.score != null).length, ok = DATA.ia.statut === 'ok';
+  $('status').append(el('span', {class: 'pill ' + (ok ? 'ok' : 'err'), title: DATA.ia.message || ''},
+    ok ? `IA : ${n} annonces notées` : `IA : ${DATA.ia.message || 'échec'}`));
+}
+
+// ------------------------------------------- search button (only when served by `serveur`)
+(function liveSearch() {
+  if (!location.protocol.startsWith('http') || DATA.demo) return;
+  const btn = $('liveBtn'), msg = $('liveMsg');
+  const fmt = iso => iso ? new Date(iso).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'}) : '';
+  let wasRunning = false;
+  function show(s) {
+    $('live').hidden = false;
+    const busy = s.en_cours || s.en_attente;
+    btn.disabled = busy;
+    btn.textContent = s.en_cours ? (s.phase === 'ia' ? 'Tri par IA en cours…' : 'Recherche en cours…')
+      : s.en_attente ? 'En attente…' : 'Lancer une recherche';
+    msg.textContent = s.en_cours ? 'quelques minutes, la page se mettra à jour'
+      : s.en_attente ? `après la recherche en cours${s.autre ? ' (' + s.autre + ')' : ''}`
+      : s.autre ? `recherche en cours : ${s.autre}`
+      : s.erreur ? 'dernière recherche en erreur : ' + s.erreur
+      : s.prochaine_auto ? 'prochaine recherche auto : ' + fmt(s.prochaine_auto) : '';
+    // a search finished since this page was made (also while the phone was asleep): reload it
+    const fin = s.derniere && s.derniere.fin, mine = (DATA.run && DATA.run.finished) || '';
+    const newer = (fin && fin > mine && sessionStorage.getItem('bcnFin') !== fin)   // once per search
+      || (s.maj && DATA.generated && s.maj > DATA.generated);                    // the veille found some
+    if (!busy && (wasRunning || newer)) { if (fin) sessionStorage.setItem('bcnFin', fin); return reload(); }
+    wasRunning = busy;
+    if (busy) setTimeout(poll, 4000);
+  }
+  function poll() { fetch('api/etat', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(s => s && show(s)).catch(() => {}); }
+  function reload() {   // keeps the map where it was
+    if (map) sessionStorage.setItem('bcnVue', JSON.stringify({c: map.getCenter(), z: map.getZoom(), t: Date.now()}));
+    location.reload();
+  }
+  window.bcnVerifier = () => { if (!wasRunning) poll(); };   // also called by the Android app when it comes back
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) window.bcnVerifier(); });
+  btn.addEventListener('click', () => {
+    btn.disabled = true;
+    fetch('api/recherche', {method: 'POST'}).then(r => r.json()).then(show).catch(() => { btn.disabled = false; });
+  });
+  poll();
+  setInterval(() => { if (!wasRunning) poll(); }, 60000);   // picks up automatic searches
+})();
+
+// ----------------------------------------------------------------- filters UI
+const SMALL = DATA.criteria && DATA.criteria.chambres_max != null && DATA.criteria.chambres_max <= 1;
+// Studio, T2 (1 bedroom), T3...: the last one present also counts the bigger ones
+const MAXR = Math.min(4, Math.max(SMALL ? 2 : 3, ...L_.map(d => d.rooms ?? 0)));
+const TYPES = [['all', 'Tous'], ...Array.from({length: MAXR + 1}, (_, n) => ['r' + n, n === 0 ? 'Studio' : `T${n + 1}${n === MAXR ? '+' : ''}`])];
+TYPES.forEach(([k, lab]) => $('types').append(el('button', {'data-t': k, onclick: () => { F.type = k; F.typePlus = true; update(); }}, lab)));
+if (!TYPES.some(([k]) => k === F.type)) F.type = 'all';
+$('typePlus').addEventListener('change', e => { F.typePlus = e.target.checked; update(); });
+[['all', 'Toutes'], ['run', 'Dernière recherche'], ['today', 'Aujourd’hui'], ['7', '7 jours'], ['30', '30 jours']]
+  .forEach(([k, lab]) => $('since').append(el('button', {class: 'chip', 'data-since': k, onclick: () => { F.since = k; update(); }}, lab)));
+$('sinceDate').max = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+$('sinceDate').addEventListener('change', e => { F.sinceDate = e.target.value; F.since = e.target.value ? 'date' : 'all'; update(); });
+if (TR) {
+  $('tripTitle').textContent = `Trajet jusqu’au ${TR.nom.split(' (')[0]} (max.)`;
+  [0, 20, 30, 45, 60].forEach(n => $('trip').append(el('button', {'data-m': n, title: n ? `${n} minutes au plus` : '',
+    onclick: () => { F.tmax = n; update(); }}, n ? `${n} min` : 'Tous')));
+  if (HAS_BIKE) {
+    $('tripMode').hidden = false;
+    [['tc', '🚇 Transports'], ['velo', '🚲 Vélo']].forEach(([k, lab]) => $('tripMode').append(el('button', {'data-tm': k,
+      title: k === 'tc' ? 'itinéraire en transports en commun (horaires réels)' : 'itinéraire à vélo',
+      onclick: () => { F.tripMode = k; update(); }}, lab)));
+  }
+  if (HAS_ITIN) $('tripHint').hidden = false, $('tripHint').textContent =
+    `Itinéraires calculés sur les horaires réels, ${(TR.jour || 'lundi')} pour arriver à ${TR.arrivee || '09:00'} (Transitous). ≈ : estimation à vol d’oiseau.`;
+} else { $('tripTitle').hidden = true; $('trip').hidden = true; }
+if (TP) {
+  $('walkTitle').hidden = false; $('walk').hidden = false;
+  $('walkTitle').textContent = `À pied d’un arrêt de ${PRINCIPAL.map(t => MODE_LABEL[t] || t).join(' ou ')} (max.)`;
+  [0, 5, 10, 15].forEach(n => $('walk').append(el('button', {'data-w': n, title: n ? `${n} minutes à pied au plus (estimation)` : '',
+    onclick: () => { F.walk = n; update(); }}, n ? `${n} min` : 'Tous')));
+} else { $('sort').querySelector('[value=walk]').remove(); }
+if (!HAS_BIKE) $('sort').querySelector('[value=velo]').remove();
+if (!HAS_IA) $('sort').querySelector('[value=value]').remove();
+if (!$('sort').querySelector(`[value="${CSS.escape(F.sort)}"]`)) F.sort = 'new';
+if (!DATA.districts.length) { $('distGrp').hidden = true; }
+{
+  const n = v => L_.filter(d => (d.meuble || '') === v).length;
+  [['all', 'Tous', ''], ['meublé', `Meublé (${n('meublé')})`, ''], ['non meublé', `Non meublé (${n('non meublé')})`, '']]
+    .forEach(([k, lab]) => $('meuble').append(el('button', {'data-mb': k, onclick: () => { F.meuble = k; update(); }}, lab)));
+  $('meubleInconnuBox').title = `${n('')} annonces ne disent pas si le logement est meublé`;
+  $('meubleInconnu').addEventListener('change', e => { F.meubleInconnu = e.target.checked; update(); });
+}
+function pickLines(ids, on) {
+  const first = !F.lines.length;
+  F.lines = on ? [...new Set([...F.lines, ...ids])] : F.lines.filter(x => !ids.includes(x));
+  if (first && F.lines.length && F.sort !== 'walk') F.sort = 'walk';     // picking lines: nearest first
+  update();
+}
+if (TP && LINES.length) {
+  ['linesTitle', 'lines', 'linesHint'].forEach(id => $(id).hidden = false);
+  $('linesTitle').textContent = 'Lignes (plusieurs choix possibles)';
+  const modes = [...new Set(LINES.map(l => l.mode))];
+  for (const m of modes) {
+    const ls = LINES.filter(l => l.mode === m);
+    const chips = ls.map(l => el('button', {class: 'chip line', 'data-l': l.id, style: `--lc:${l.couleur}`,
+      title: m === 'velo' ? `Stations : ${l.nom}` : `${MODE_LABEL[m] || ''} ${l.ref}${l.nom && l.nom !== l.ref ? ' · ' + l.nom : ''}`,
+      onclick: () => pickLines([l.id], !F.lines.includes(l.id))}, m === 'velo' ? '🚲 Vélos partagés' : l.ref));
+    const all = ls.length > 1 ? el('button', {class: 'all', 'data-all': m, title: `toutes les lignes de ${MODE_LABEL[m]}`,
+      onclick: () => { const ids = ls.map(l => l.id); pickLines(ids, !ids.every(id => F.lines.includes(id))); }}, 'toutes') : null;
+    const head = el('div', {class: 'lmode'}, `${MODE_ICON[m] || ''} ${MODE_GROUP[m] || m}`, all);
+    const box = el('div', {class: 'chips'}, chips);
+    if (m === 'bus' && ls.length > 12) {           // hundreds of bus lines: folded, with a search box
+      const q = el('input', {class: 'field', type: 'search', placeholder: 'n° de ligne (ex. V21, H12)…', oninput: e => {
+        const v = norm(e.target.value); chips.forEach(c => c.hidden = v && !norm(c.textContent).includes(v)); }});
+      $('lines').append(el('details', {class: 'lbus'}, el('summary', {}, head, ` (${ls.length})`), q, box));
+    } else {
+      $('lines').append(head, box);
+    }
+  }
+}
+if (HAS_IA) {
+  [[0, 'Tous'], [50, '50+'], [70, '70+'], [85, '85+']].forEach(([n, lab]) => $('iamin').append(el('button', {'data-ia': n,
+    title: n ? `score IA d’au moins ${n}/100` : '', onclick: () => { F.iamin = n; update(); }}, lab)));
+} else { $('iaTitle').hidden = true; $('iamin').hidden = true; $('noAlertBox').hidden = true; }
+{ const n = L_.filter(d => d.court_terme).length;
+  $('noShortN').textContent = `(${n})`; $('noShortBox').hidden = !n; }
+DATA.districts.forEach(d => $('districts').append(el('button', {class: 'chip', 'data-d': d, onclick: () => toggle(F.districts, d)}, d)));
+Object.entries(LABELS).forEach(([k, lab]) => {
+  const n = L_.filter(d => d.source === k || (d.also || []).some(a => a.source === k)).length;
+  $('sources').append(el('label', {class: 'check'}, el('input', {type: 'checkbox', 'data-s': k, onchange: e => {
+    F.sources = e.target.checked ? [...new Set([...F.sources, k])] : F.sources.filter(x => x !== k); update(); }}), `${lab} (${n})`));
+});
+FEATS.forEach(f => $('feats').append(el('button', {class: 'chip', 'data-f': f, onclick: () => toggle(F.feats, f)}, f)));
+function toggle(arr, v) { const i = arr.indexOf(v); i < 0 ? arr.push(v) : arr.splice(i, 1); update(); }
+// typing: the page is redrawn once the typing pauses, not at each key
+let typing = null;
+for (const id of ['pmin', 'pmax', 'smin', 'q']) $(id).addEventListener('input', e => {
+  F[id] = e.target.value; clearTimeout(typing); typing = setTimeout(update, 250); });
+for (const id of ['onlyDrop', 'onlyFav', 'showHidden', 'noAlert', 'noShort']) $(id).addEventListener('change', e => { F[id] = e.target.checked; update(); });
+$('sort').addEventListener('change', e => { F.sort = e.target.value; update(); });
+document.querySelectorAll('#view button').forEach(b => b.addEventListener('click', () => { F.view = b.dataset.v; update(); }));
+$('reset').addEventListener('click', () => { F = clone(DEFAULT_F); F.knownSources = Object.keys(LABELS); update(); });
+$('csv').addEventListener('click', exportCsv);
+const drawer = open => { document.body.classList.toggle('filters-open', open); $('filtersBtn').classList.toggle('on', open); };
+$('filtersBtn').addEventListener('click', () => drawer(!document.body.classList.contains('filters-open')));
+$('asideClose').addEventListener('click', () => drawer(false));
+$('asideX').addEventListener('click', () => drawer(false));
+// the phone app: one floating button switches between the list and the map
+if (APP) {
+  $('flip').hidden = false;
+  $('flip').addEventListener('click', () => { F.view = F.view === 'map-only' ? 'list-only' : 'map-only'; update(); scrollTo(0, 0); });
+  document.querySelectorAll('.grp').forEach(g => { if (!['budget', 'trajet', 'nouv'].includes(g.dataset.g)) g.open = false; });
+}
+$('scrim').addEventListener('click', () => drawer(false));
+const toolbarHeight = () => document.documentElement.style.setProperty('--tb', document.querySelector('.toolbar').offsetHeight + 'px');
+window.addEventListener('resize', () => { toolbarHeight(); if (map) map.invalidateSize(); });
+
+function syncUi() {
+  $('pmin').value = F.pmin; $('pmax').value = F.pmax; $('smin').value = F.smin; $('q').value = F.q;
+  ['onlyDrop', 'onlyFav', 'showHidden', 'noAlert', 'noShort'].forEach(id => $(id).checked = F[id]);
+  const tn = F.type === 'all' ? -1 : +F.type.slice(1);
+  $('typePlusBox').hidden = tn < 0 || tn >= MAXR;
+  $('typePlus').checked = F.typePlus;
+  $('typePlusLab').textContent = tn >= 0 ? `et plus grands (${tn === 0 ? 'studio' : 'T' + (tn + 1)}, T${tn + 2}, T${tn + 3}…)` : '';
+  document.querySelectorAll('[data-since]').forEach(b => b.classList.toggle('on', b.dataset.since === F.since));
+  $('sinceDate').value = F.since === 'date' ? F.sinceDate : '';
+  $('sort').value = F.sort;
+  document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === F.type));
+  document.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', +b.dataset.m === +F.tmax));
+  document.querySelectorAll('[data-w]').forEach(b => b.classList.toggle('on', +b.dataset.w === +F.walk));
+  document.querySelectorAll('[data-mb]').forEach(b => b.classList.toggle('on', b.dataset.mb === F.meuble));
+  $('meubleInconnu').checked = F.meubleInconnu; $('meubleInconnuBox').hidden = F.meuble === 'all';
+  document.querySelectorAll('[data-l]').forEach(b => b.classList.toggle('on', F.lines.includes(b.dataset.l)));
+  document.querySelectorAll('[data-all]').forEach(b => { const ids = LINES.filter(l => l.mode === b.dataset.all).map(l => l.id);
+    b.classList.toggle('on', ids.every(id => F.lines.includes(id))); });
+  document.querySelectorAll('[data-tm]').forEach(b => b.classList.toggle('on', b.dataset.tm === F.tripMode));
+  document.querySelectorAll('[data-ia]').forEach(b => b.classList.toggle('on', +b.dataset.ia === +F.iamin));
+  document.querySelectorAll('[data-d]').forEach(b => b.classList.toggle('on', F.districts.includes(b.dataset.d)));
+  document.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', F.feats.includes(b.dataset.f)));
+  document.querySelectorAll('[data-s]').forEach(c => c.checked = F.sources.includes(c.dataset.s));
+  document.querySelectorAll('#view button').forEach(b => b.classList.toggle('on', b.dataset.v === F.view));
+  $('content').className = 'content ' + (F.view === 'both' ? '' : F.view);
+  document.body.dataset.view = F.view;
+  if (APP) $('flip').textContent = F.view === 'map-only' ? '☰  Liste' : '🗺  Carte';
+  // what each section is set to, on its title (folded sections stay readable)
+  const sums = {
+    budget: [F.pmin !== '' || F.pmax !== '' ? `${F.pmin || 0}–${F.pmax || '…'} €` : '',
+             tn >= 0 ? (tn === 0 ? 'Studio' : 'T' + (tn + 1)) + (F.typePlus && tn < MAXR ? '+' : '') : '',
+             F.smin !== '' ? `≥ ${F.smin} m²` : '', F.meuble !== 'all' ? F.meuble : ''],
+    trajet: [TR && F.tmax ? `≤ ${F.tmax} min` : '', TP && F.walk ? `arrêt ≤ ${F.walk} min` : '',
+             F.lines.length ? `${F.lines.length} ligne${F.lines.length > 1 ? 's' : ''}` : ''],
+    quartiers: [F.districts.length ? `${F.districts.length} choisi${F.districts.length > 1 ? 's' : ''}` : ''],
+    nouv: [{all: '', run: 'dernière recherche', today: 'aujourd’hui', '7': '7 jours', '30': '30 jours',
+            date: F.sinceDate ? 'depuis le ' + F.sinceDate : ''}[F.since], F.onlyDrop ? 'baisses' : ''],
+    qualite: [HAS_IA && F.iamin ? `≥ ${F.iamin}` : '', HAS_IA && F.noAlert ? 'sans alerte' : '', F.noShort ? 'sans court terme' : ''],
+    equip: [F.feats.join(', ')],
+    mes: [F.onlyFav ? 'favoris' : '', F.showHidden ? '+ masquées' : ''],
+    sites: [F.sources.length < Object.keys(LABELS).length ? `${F.sources.length} / ${Object.keys(LABELS).length}` : 'tous'],
+  };
+  document.querySelectorAll('[data-sum]').forEach(e => e.textContent = (sums[e.dataset.sum] || []).filter(Boolean).join(' · '));
+}
+
+function filtered() {
+  const q = norm(F.q);
+  const out = L_.filter(d => {
+    const srcs = [d.source, ...(d.also || []).map(a => a.source)];
+    if (!srcs.some(s => F.sources.includes(s))) return false;
+    if (F.pmin !== '' && d.price < +F.pmin) return false;
+    if (F.pmax !== '' && d.price > +F.pmax) return false;
+    if (F.type !== 'all' && d.rooms != null) {
+      const n = +F.type.slice(1);
+      if (F.typePlus || n >= MAXR ? d.rooms < n : d.rooms !== n) return false;
+    }
+    if (F.meuble !== 'all' && d.meuble !== F.meuble && !(F.meubleInconnu && !d.meuble)) return false;
+    if (TP && F.lines.length && !walkOf(d)) return false;               // far from every chosen line
+    if (TP && F.walk && walkOf(d) && walkOf(d).minutes > F.walk) return false;
+    if (F.tmax && tripMin(d) != null && tripMin(d) > F.tmax) return false;
+    if (F.smin !== '' && d.size != null && d.size < +F.smin) return false;
+    if (F.districts.length && !F.districts.includes(d.district)) return false;
+    if (F.since === 'run' ? !d.is_new : F.since !== 'all' && sinceStart(F.since) && !appearedSince(d, sinceStart(F.since))) return false;
+    if (F.onlyDrop && !(d.previous_price && d.price < d.previous_price)) return false;
+    if (F.onlyFav && !favs.has(d.uid)) return false;
+    if (HAS_IA && F.iamin && !(d.ia && d.ia.score >= F.iamin)) return false;
+    if (HAS_IA && F.noAlert && d.ia && (d.ia.alertes || []).length) return false;
+    if (F.noShort && d.court_terme) return false;
+    if (!F.showHidden && hidden.has(d.uid)) return false;
+    if (F.feats.length) {
+      const fs = d.features || [];
+      if (!F.feats.every(f => fs.includes(f))) return false;
+    }
+    if (q && !norm([d.title, d.address, d.neighborhood, d.district, d.description, (d.fiche || []).join(' '),
+                    d.transport && d.transport.arret,
+                    d.ia && d.ia.resume].join(' ')).includes(q)) return false;
+    return true;
+  });
+  const key = {
+    'new': d => (d.apparue_avant ? 1e13 : 0) - new Date(d.apparue || d.first_seen), 'price': d => d.price ?? 1e9, '-price': d => -(d.price ?? 0),
+    'm2': d => d.price_m2 ?? 1e9, '-size': d => -(d.size ?? 0), 'trip': d => tripMin(d) ?? 1e9,
+    'ia': d => -((d.ia && d.ia.score) ?? -1),
+    'value': d => d.ia && d.ia.score != null && d.price ? -d.ia.score * 1000 / d.price : 1e9,
+    'velo': d => d.itineraire && d.itineraire.velo ? d.itineraire.velo.minutes : 1e9,
+    'drop': d => d.previous_price && d.price < d.previous_price ? d.price - d.previous_price : 0, 'walk': d => walkOf(d) ? walkOf(d).metres : 1e9
+  }[F.sort] || (d => -new Date(d.first_seen));
+  return out.sort((a, b) => key(a) - key(b));
+}
+
+// ---------------------------------------------------------------------- map
+let map = null, layer = null, markers = {};
+// Leaflet tooltips and popups take HTML: names from OpenStreetMap or the config are escaped
+const escHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const POLY = {};   // map lines by id
+let lineLayer = null, bikeLayer = null;
+function drawLine(l, traces) {
+  POLY[l.id] = traces.map(t => L.polyline(t, {pane: 'lines', color: l.couleur, weight: 3.5, opacity: .75, interactive: true})
+    .bindTooltip(escHtml(`${MODE_LABEL[l.mode] || ''} ${l.ref}`), {sticky: true}).addTo(lineLayer));
+}
+let linesKey = null;
+function styleLines() {
+  if (!map) return;
+  const k = F.lines.join('|') + '#' + Object.values(POLY).reduce((n, p) => n + p.length, 0);
+  if (k === linesKey) return;
+  linesKey = k;
+  for (const id of F.lines) {                      // bus lines: asked to the server when first picked
+    const l = (NET.find(x => x.id === id) || {});
+    if (l.a_charger && !POLY[id] && location.protocol.startsWith('http')) {
+      POLY[id] = [];
+      fetch('api/ligne?id=' + encodeURIComponent(id)).then(r => r.ok ? r.json() : null)
+        .then(j => { if (j && j.traces) { drawLine(l, j.traces); styleLines(); } }).catch(() => {});
+    }
+  }
+  for (const [id, ps] of Object.entries(POLY)) {
+    const picked = F.lines.includes(id), bus = (LINE[id] || {}).mode === 'bus';
+    const on = picked || (!F.lines.length && !bus);
+    ps.forEach(p => p.setStyle({opacity: on ? (F.lines.length ? .95 : .75) : (bus ? 0 : .15), weight: picked ? 6 : 3.5}));
+  }
+  const bikes = F.lines.some(id => (LINE[id] || {}).mode === 'velo');
+  if (bikes && !bikeLayer && (DATA.velos || []).length) {
+    bikeLayer = L.layerGroup(DATA.velos.map(([la, lo, nom]) => L.circleMarker([la, lo], {pane: 'lines', radius: 4,
+      color: '#e11d48', weight: 1, fillOpacity: .8}).bindTooltip(escHtml(`🚲 ${nom}`))));
+  }
+  if (bikeLayer) bikes ? bikeLayer.addTo(map) : bikeLayer.remove();
+}
+if (window.L) {
+  map = L.map('map', {scrollWheelZoom: true}).setView(VILLE.centre || [41.395, 2.165], 13);
+  try {   // after an automatic reload (new search results): same place as before
+    const v = JSON.parse(sessionStorage.getItem('bcnVue') || 'null');
+    sessionStorage.removeItem('bcnVue');
+    if (v && Date.now() - v.t < 60000) { map.setView(v.c, v.z); drawMap.fitted = true; }
+  } catch (e) {}
+  // CARTO's basemaps now require an API key: standard OpenStreetMap tiles instead
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; contributeurs OpenStreetMap', maxZoom: 19}).addTo(map);
+  // public transport lines (OpenStreetMap), under the listings
+  if (NET.length) {
+    map.createPane('lines'); map.getPane('lines').style.zIndex = 350;
+    lineLayer = L.layerGroup().addTo(map);
+    NET.forEach(l => { if (l.traces.length) drawLine(l, l.traces); });
+  }
+  // price tags: close ones gathered in a numbered circle until zoomed in (hundreds of tags
+  // drawn one over the other are unreadable and slow on a phone)
+  layer = L.markerClusterGroup ? L.markerClusterGroup({maxClusterRadius: 42, disableClusteringAtZoom: 16,
+      showCoverageOnHover: false, spiderfyOnMaxZoom: true, chunkedLoading: true, zoomToBoundsOnClick: true,
+      iconCreateFunction: c => { const n = c.getChildCount();
+        return L.divIcon({className: 'cl-icon', iconSize: [46, 46], html: `<div class="cl${n >= 20 ? ' big' : ''}">${n}</div>`}); }})
+    : L.layerGroup();
+  layer.addTo(map);
+  if (TR) {
+    // rings: straight-line distance matching the estimated minutes (8 min + 4.76 min/km, see geo.py)
+    [[TR.minutes_max, '#64748b'], [TR.minutes_ideal, '#1d4ed8']].forEach(([mn, col]) => {
+      if (mn <= 8) return;
+      const km = (mn - 8) / 4.76;
+      L.circle([TR.lat, TR.lon], {radius: km * 1000, color: col, weight: 1.5, dashArray: '5 6',
+        fill: false, interactive: false}).addTo(map);
+      L.marker([TR.lat + km / 111.2, TR.lon], {interactive: false, icon: L.divIcon({className: '', iconSize: [70, 18],
+        iconAnchor: [35, 9], html: `<div class="ring" style="color:${col}">≈ ${mn} min</div>`})}).addTo(map);
+    });
+    L.marker([TR.lat, TR.lon], {zIndexOffset: 2000, icon: L.divIcon({className: '', iconSize: [22, 22], html: '<div class="dest">★</div>'})})
+      .bindPopup(`<b>${escHtml(TR.nom)}</b>`).addTo(map);
+  }
+} else {
+  $('map').append(el('div', {class: 'nomap'}, 'Carte indisponible (pas de connexion à internet).'));
+}
+function color(d, lo, hi) {
+  if (d.price_m2 == null || hi === lo) return '#64748b';
+  const t = Math.min(1, Math.max(0, (d.price_m2 - lo) / (hi - lo)));
+  const stops = [[22, 163, 74], [234, 179, 8], [220, 38, 38]];
+  const [a, b, u] = t < .5 ? [stops[0], stops[1], t * 2] : [stops[1], stops[2], (t - .5) * 2];
+  return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * u)).join(',')})`;
+}
+const cache = {};          // uid -> {m: marker, key}: tags are made once, then reused
+function drawMap(items) {
+  if (!map) return;
+  const m2 = items.map(d => d.price_m2).filter(Boolean).sort((a, b) => a - b);
+  const lo = m2[Math.floor(m2.length * .1)] || 0, hi = m2[Math.floor(m2.length * .9)] || 0;
+  const pts = [], want = new Set(), add = [];
+  items.forEach((d, i) => {
+    let ll = d.lat && d.lon ? [d.lat, d.lon] : null, approx = d.geo_precision === 'quartier';
+    if (!ll && CENTROIDS[d.district]) {
+      const c = CENTROIDS[d.district], a = (i * 2.399) % (2 * Math.PI), r = .002 + (i % 7) * .0007;
+      ll = [c[0] + Math.sin(a) * r, c[1] + Math.cos(a) * r * 1.3]; approx = true;
+    }
+    if (!ll) return;
+    pts.push(ll);
+    want.add(d.uid);
+    const cls = ['pt', approx ? 'approx' : '', d.is_new ? 'new' : '', favs.has(d.uid) ? 'fav' : '',
+                 seen.has(d.uid) ? 'seen' : ''].filter(Boolean).join(' ');
+    const col = color(d, lo, hi), key = cls + col;
+    let c = cache[d.uid];
+    if (c && c.key === key) { if (!layer.hasLayer(c.m)) add.push(c.m); return; }
+    const icon = L.divIcon({className: 'pt-icon', iconSize: [0, 0], iconAnchor: [0, 0],
+      html: `<div class="${cls}" style="--c:${col}">${favs.has(d.uid) ? '♥ ' : ''}${eur(d.price)}</div>`});
+    if (c) { c.m.setIcon(icon); c.key = key; if (!layer.hasLayer(c.m)) add.push(c.m); return; }
+    const m = L.marker(ll, {icon, zIndexOffset: (d.ia && d.ia.score || 0) * 10, riseOnHover: true, keyboard: false})
+      .bindPopup(() => popup(d, approx), {maxWidth: 260, minWidth: 230, autoPanPadding: [20, 60], className: 'lpop'});
+    m.on('popupopen', () => { const t = m.getElement() && m.getElement().querySelector('.pt');
+      if (t) t.classList.add('on', 'seen'); seen.add(d.uid); store.set('seen', [...seen].slice(-3000)); });
+    m.on('popupclose', () => { const t = m.getElement() && m.getElement().querySelector('.pt'); if (t) t.classList.remove('on'); });
+    cache[d.uid] = {m, key};
+    add.push(m);
+  });
+  const drop = Object.entries(cache).filter(([u, c]) => !want.has(u) && layer.hasLayer(c.m)).map(([, c]) => c.m);
+  if (layer.removeLayers) { layer.removeLayers(drop); layer.addLayers(add); }
+  else { drop.forEach(m => layer.removeLayer(m)); add.forEach(m => layer.addLayer(m)); }
+  markers = {};
+  want.forEach(u => markers[u] = cache[u].m);
+  if (pts.length && !drawMap.fitted) {
+    // frame where most listings are: a few far-off ones would zoom the map out too much
+    const q = (xs, f) => xs.slice().sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * f))];
+    const la = pts.map(p => p[0]), lo2 = pts.map(p => p[1]);
+    const box = pts.length >= 10 ? [[q(la, .07), q(lo2, .07)], [q(la, .93), q(lo2, .93)]] : pts;
+    map.fitBounds(box, {padding: [30, 30], maxZoom: 15}); drawMap.fitted = true;
+  }
+}
+function flash(c) { c.classList.add('hl'); setTimeout(() => c.classList.remove('hl'), 1600); }
+// the popup of a price tag: photo, price, the essentials, and links (the list is not scrolled to)
+function popup(d, approx) {
+  const img = safeUrl(d.image);
+  const s = d.ia && d.ia.score;
+  const specs = [d.rooms != null ? (d.rooms === 0 ? 'Studio' : 'T' + (d.rooms + 1)) : null, d.size ? Math.round(d.size) + ' m²' : null,
+                 meubleLabel(d)].filter(Boolean).join(' · ');
+  const drop = d.previous_price && d.price < d.previous_price;
+  const trip = tripMin(d) != null && TR ? `${tripReal(d) ? '' : '≈ '}${tripMin(d)} min ${F.tripMode === 'velo' ? 'à vélo' : 'en transports'}` : '';
+  const stop = d.transport ? `${MODE_ICON[d.transport.mode] || ''} ${d.transport.arret} · ${d.transport.minutes} min à pied` : '';
+  return el('div', {class: 'pop'},
+    img ? el('img', {class: 'pimg', src: img, alt: '', referrerpolicy: 'no-referrer', onerror: e => e.target.remove()}) : null,
+    s != null ? el('span', {class: 'pscore ' + (s >= 70 ? 's-hi' : s >= 50 ? 's-mid' : 's-lo'), title: 'Score IA'}, String(s)) : null,
+    el('div', {class: 'pprice'}, eur(d.price), el('small', {}, ' /mois'),
+      drop ? el('small', {style: 'color:var(--good);font-weight:700'}, ` (avant ${eur(d.previous_price)})`) : null),
+    specs ? el('div', {class: 'pspec'}, specs) : null,
+    d.apparue ? el('div', {class: 'appeared' + (!d.apparue_avant && daysAgo(d.apparue) <= 1 ? ' fresh' : '')}, appearedLabel(d)) : null,
+    el('div', {}, [d.district, d.neighborhood].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')
+      + (approx ? ' (position approx.)' : '')),
+    trip ? el('div', {}, trip + (TR ? ` du ${TR.nom.split(' (')[0]}` : '')) : null,
+    stop ? el('div', {}, stop) : null,
+    d.ia && d.ia.resume ? el('div', {class: 'pres'}, d.ia.resume) : null,
+    el('div', {class: 'pact'},
+      safeUrl(d.url) ? el('a', {href: d.url, target: '_blank', rel: 'noopener'}, 'Voir l’annonce ↗') : null,
+      el('button', {onclick: () => showInList(d.uid)}, 'Détails')));
+}
+// "Détails" from the map: the listing's card, in the list (Back returns to the map)
+function showInList(uid) {
+  if (map) map.closePopup();
+  if (F.view === 'map-only') { history.pushState({bcnView: 'map-only'}, ''); F.view = 'list-only'; update(); }
+  let c = document.querySelector(`[data-uid="${CSS.escape(uid)}"]`);
+  while (!c && pending.length) { renderMore(60); c = document.querySelector(`[data-uid="${CSS.escape(uid)}"]`); }
+  if (c) { c.scrollIntoView({behavior: 'smooth', block: 'center'}); flash(c); }
+}
+window.addEventListener('popstate', e => { if (e.state && e.state.bcnView) { F.view = e.state.bcnView; update(); } });
+
+// --------------------------------------------------------------------- cards
+function card(d) {
+  const img = safeUrl(d.image);
+  const drop = d.previous_price && d.price < d.previous_price;
+  const up = d.previous_price && d.price > d.previous_price;
+  const specs = [d.rooms != null ? (d.rooms === 0 ? 'Studio' : 'T' + (d.rooms + 1)) : null, d.size ? Math.round(d.size) + ' m²' : null,
+                 meubleLabel(d), d.bathrooms ? d.bathrooms + ' sdb' : null, d.floor ? (/^\d+$/.test(d.floor) ? d.floor + 'e étage' : d.floor) : null]
+                 .filter(Boolean).join(' · ');
+  const where = [d.district, d.neighborhood || d.address].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ');
+  const fav = el('button', {class: 'fav' + (favs.has(d.uid) ? ' on' : ''), title: 'Favori', 'aria-label': 'Favori',
+    onclick: e => { favs.has(d.uid) ? favs.delete(d.uid) : favs.add(d.uid); store.set('favs', [...favs]); pushPerso();
+                    e.currentTarget.classList.toggle('on'); if (F.onlyFav) update(); }}, '♥');
+  const links = [{source: d.source, url: d.url}, ...(d.also || [])].filter(a => safeUrl(a.url));
+  const c = el('article', {class: 'card' + (hidden.has(d.uid) ? ' hidden-item' : '') + (d.is_new ? ' isnew' : ''), 'data-uid': d.uid,
+      onmouseenter: () => { const m = markers[d.uid]; if (m && m._icon && F.view === 'both') m.setZIndexOffset(1000).openPopup(); },
+      onmouseleave: () => { const m = markers[d.uid]; if (m) m.setZIndexOffset(0); }},
+    el('div', {class: 'ph'},
+      img ? el('img', {src: img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: e => e.target.remove()})
+          : el('div', {class: 'noimg'}, 'Pas de photo'),
+      el('div', {class: 'badges'},
+        d.is_new ? el('span', {class: 'badge new'}, 'Nouveau') : null,
+        drop ? el('span', {class: 'badge drop'}, `−${eur(d.previous_price - d.price)}`) : null,
+        up ? el('span', {class: 'badge up'}, `+${eur(d.price - d.previous_price)}`) : null,
+        links.length > 1 ? el('span', {class: 'badge'}, `${links.length} sites`) : null,
+        d.court_terme ? el('span', {class: 'badge short', title: 'Location de courte ou moyenne durée'},
+                           d.court_terme === 'court terme' ? 'Court terme' : d.court_terme) : null),
+      scoreBadge(d),
+      fav),
+    el('div', {class: 'body'},
+      el('div', {class: 'price'}, eur(d.price), el('small', {}, '/mois'),
+         drop || up ? el('span', {class: 'old'}, eur(d.previous_price)) : null,
+         d.price_m2 ? el('small', {}, `${d.price_m2.toFixed(1).replace('.', ',')} €/m²`) : null,
+         IDEAL && d.price != null ? (d.price <= IDEAL ? el('span', {class: 'budget in'}, 'dans le budget')
+           : el('span', {class: 'budget over', title: `budget idéal : ${eur(IDEAL)}`}, `+${eur(d.price - IDEAL)}`)) : null),
+      d.apparue ? el('div', {class: 'appeared' + (!d.apparue_avant && daysAgo(d.apparue) <= 1 ? ' fresh' : ''),
+        title: d.apparue_avant ? 'déjà en ligne la première fois que l’appli a lu ce site'
+          : `le ${new Date(d.apparue).toLocaleDateString('fr-FR', {dateStyle: 'full'})}`}, appearedLabel(d)) : null,
+      commute(d),
+      transit(d),
+      specs ? el('div', {class: 'specs'}, specs) : null,
+      where ? el('div', {class: 'where'}, where) : null,
+      d.title ? el('div', {class: 'title'}, d.title) : null,
+      d.ia && d.ia.resume ? el('div', {class: 'iasum'}, el('b', {}, 'IA'), d.ia.resume) : null,
+      d.ia && (d.ia.alertes || []).length ? el('ul', {class: 'alerts'}, d.ia.alertes.map(a => el('li', {}, a))) : null,
+      (d.features || []).length ? el('div', {class: 'feats'}, d.features.slice(0, 5).map(f => el('span', {class: 'feat'}, f))) : null,
+      more(d),
+      el('div', {class: 'foot'},
+        links.map((a, i) => el('a', {class: 'go' + (i ? ' alt' : ''), href: a.url, target: '_blank', rel: 'noopener'},
+          (LABELS[a.source] || a.source) + ' ↗')),
+        el('span', {class: 'age', title: 'première fois que l’appli l’a vue'}, ago(d.first_seen)),
+        el('button', {class: 'hide', onclick: () => { hidden.has(d.uid) ? hidden.delete(d.uid) : hidden.add(d.uid);
+          store.set('hidden', [...hidden]); pushPerso(); update(); }}, hidden.has(d.uid) ? 'Réafficher' : 'Masquer'))));
+  return c;
+}
+
+function scoreBadge(d) {
+  if (!d.ia || d.ia.score == null) return null;
+  const s = d.ia.score, cls = s >= 70 ? 's-hi' : s >= 50 ? 's-mid' : 's-lo';
+  return el('span', {class: 'score ' + cls, title: 'Score IA : adéquation à votre recherche'}, String(s), el('small', {}, '/100'));
+}
+
+// Full description, the site's facts list and the AI's pros and cons, folded until asked for.
+function more(d) {
+  const ia = d.ia || {}, desc = (d.description || '').trim();
+  if (!desc && !(d.fiche || []).length && !ia.resume) return null;
+  const cut = ['idealista', 'pisos', 'seloger', 'locservice', 'yaencontre', 'pap', 'orpi', 'laforet', 'century21', 'citya', 'guyhoquet', 'lamy', 'courreau'].includes(d.source) && !d.fiche_lue && desc.length < 600;
+  const list = (cls, title, xs) => xs && xs.length ? el('div', {class: cls}, el('b', {}, title), el('ul', {}, xs.map(x => el('li', {}, x)))) : null;
+  const pc = (ia.points_forts || []).length || (ia.points_faibles || []).length
+    ? el('div', {class: 'pc'}, list('plus', 'Points forts', ia.points_forts), list('minus', 'Points faibles', ia.points_faibles)) : null;
+  const label = desc ? 'Lire la description' + (ia.resume ? ' et l’avis IA' : '') : 'Avis IA détaillé';
+  return el('details', {class: 'more'}, el('summary', {}, label),
+    pc,
+    (d.fiche || []).length ? el('div', {class: 'fiche'}, d.fiche.map(f => el('span', {class: 'feat'}, f))) : null,
+    desc ? el('div', {class: 'desc' + (cut ? ' cut' : '')}, desc) : null,
+    ia.modele ? el('div', {class: 'iameta'}, `Avis IA (${ia.modele}) du ${new Date(ia.date).toLocaleDateString('fr-FR')}`) : null);
+}
+
+// Travel time to the destination: the computed itinerary (transit or bike) when known, else the estimate.
+function tripReal(d) {
+  const it = d.itineraire || {};
+  return F.tripMode === 'velo' ? it.velo : it.tc;
+}
+function tripMin(d) {
+  const r = tripReal(d);
+  if (r) return r.minutes;
+  return F.tripMode === 'velo' ? null : d.trajet_min;
+}
+function commute(d) {
+  if (!TR) return null;
+  const it = d.itineraire || {}, dest = ` du ${TR.nom.split(' (')[0]}`;
+  const cls = m => m == null ? '' : m <= TR.minutes_ideal ? 'ok' : m > TR.minutes_max ? 'far' : '';
+  const prec = {rue: 'position d’après la rue', quartier: 'position d’après le quartier', district: 'position d’après le district'}[d.trajet_precision];
+  const out = [];
+  if (it.tc) {
+    const t = it.tc;
+    out.push(el('div', {class: 'commute ' + cls(t.minutes), title: `Itinéraire en transports en commun, horaires réels (${it.quand || ''}). `
+        + `Dont ${t.marche_min} min à pied.` + (prec ? ' Départ : ' + prec + '.' : '')},
+      '🚇 ', el('b', {}, `${t.minutes} min`), dest + ' ',
+      el('small', {}, `· ${t.trajet}${t.correspondances ? ` · ${t.correspondances} corresp.` : ''}${prec && prec !== 'position d’après la rue' ? ' · départ approx.' : ''}`)));
+  } else if (d.trajet_min != null) {
+    out.push(el('div', {class: 'commute ' + cls(d.trajet_min), title: 'Estimation d’après la distance à vol d’oiseau, pas un itinéraire'},
+      '🚇 ', el('b', {}, `≈ ${d.trajet_min} min`), dest + ' ',
+      el('small', {}, `· ${String(d.trajet_km).replace('.', ',')} km${prec ? ' · ' + prec : ''}`)));
+  }
+  if (it.velo) out.push(el('div', {class: 'commute ' + cls(it.velo.minutes), title: 'Itinéraire à vélo'},
+    '🚲 ', el('b', {}, `${it.velo.minutes} min à vélo`), ` · ${String(it.velo.km).replace('.', ',')} km`));
+  return out.length ? out : null;
+}
+
+// The nearest stop: of the chosen lines when some are chosen, else of the whole network.
+function walkOf(d) {
+  if (!F.lines.length) return d.transport;
+  let best = null;
+  for (const id of F.lines) {
+    const s = (d.par_ligne || {})[id];
+    if (s && (!best || s.metres < best.metres)) best = {...s, lignes: [id], mode: (LINE[id] || {}).mode,
+                                                       precision: (d.transport || {}).precision};
+  }
+  return best;
+}
+
+function transit(d) {
+  const t = walkOf(d);
+  if (!TP || !t) return null;
+  const lim = TP.marche_max_min || 10, cls = t.minutes <= lim ? 'ok' : t.minutes > lim * 2 ? 'far' : '';
+  const approx = ['quartier', 'district'].includes(t.precision);
+  return el('div', {class: 'commute ' + cls, title: 'Arrêt le plus proche à vol d’oiseau ; marche estimée (rues ×1,3, 4,8 km/h)'
+      + (approx ? '. Position approximative : à vérifier' : '')},
+    `${MODE_ICON[t.mode] || '🚏'} `, el('b', {}, `${t.minutes} min à pied`), ` · ${t.mode === 'velo' ? 'station ' : ''}${t.arret} `,
+    el('small', {}, (t.mode === 'velo' ? '' : `· ${MODE_LABEL[t.mode] || ''} ${t.lignes.map(refOf).join(', ')}`)
+      + (approx ? ' · position approx.' : '')));
+}
+
+let pending = [];
+const sentinel = el('div', {class: 'more'});
+function renderMore(n = 40) {
+  const frag = document.createDocumentFragment();
+  pending.splice(0, n).forEach(mk => frag.append(mk()));
+  sentinel.before(frag);
+  sentinel.hidden = !pending.length;
+}
+const nearEnd = () => { if (pending.length && sentinel.isConnected && sentinel.getBoundingClientRect().top < innerHeight + 1500) renderMore(40); };
+if ('IntersectionObserver' in window)
+  new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) nearEnd(); }, {rootMargin: '1500px'}).observe(sentinel);
+document.addEventListener('scroll', nearEnd, {capture: true, passive: true});   // any scrolling box (app views too)
+
+// the filters in use, as removable chips under the toolbar
+function activeFilters() {
+  const out = [], add = (label, clear) => out.push({label, clear});
+  if (F.pmin !== '') add(`≥ ${F.pmin} €`, () => F.pmin = '');
+  if (F.pmax !== '') add(`≤ ${F.pmax} €`, () => F.pmax = '');
+  if (F.type !== 'all') { const n = +F.type.slice(1);
+    add((n === 0 ? 'Studio' : 'T' + (n + 1)) + (F.typePlus && n < MAXR ? ' et +' : n >= MAXR ? '+' : ' seul'), () => F.type = 'all'); }
+  if (F.meuble !== 'all') add(F.meuble + (F.meubleInconnu ? ' (ou non précisé)' : ''), () => F.meuble = 'all');
+  if (F.since !== 'all') add({run: 'depuis la dernière recherche', today: 'apparues aujourd’hui', '7': 'apparues en 7 jours',
+                               '30': 'apparues en 30 jours', date: `apparues depuis le ${F.sinceDate}`}[F.since], () => F.since = 'all');
+  if (TR && F.tmax) add(`trajet ≤ ${F.tmax} min${F.tripMode === 'velo' ? ' à vélo' : ''}`, () => F.tmax = 0);
+  if (TP && F.walk) add(`arrêt ≤ ${F.walk} min`, () => F.walk = 0);
+  if (F.lines.length) add(`${F.lines.length} ligne${F.lines.length > 1 ? 's' : ''}`, () => F.lines = []);
+  if (F.smin !== '') add(`≥ ${F.smin} m²`, () => F.smin = '');
+  if (HAS_IA && F.iamin) add(`IA ≥ ${F.iamin}`, () => F.iamin = 0);
+  F.districts.forEach(x => add(x, () => F.districts = F.districts.filter(y => y !== x)));
+  const all = Object.keys(LABELS);
+  if (F.sources.length < all.length) add(`${F.sources.length} site${F.sources.length > 1 ? 's' : ''} sur ${all.length}`, () => F.sources = all);
+  F.feats.forEach(x => add(x, () => F.feats = F.feats.filter(y => y !== x)));
+  if (F.onlyDrop) add('baisses de prix', () => F.onlyDrop = false);
+  if (F.onlyFav) add('favoris', () => F.onlyFav = false);
+  if (HAS_IA && F.noAlert) add('sans alerte IA', () => F.noAlert = false);
+  if (F.noShort) add('sans court terme', () => F.noShort = false);
+  if (F.q) add(`« ${F.q} »`, () => F.q = '');
+  return out;
+}
+function showActive() {
+  const act = activeFilters();
+  $('active').replaceChildren(...act.map(a => el('button', {title: 'Retirer ce filtre', onclick: () => { a.clear(); update(); }}, a.label)));
+  $('filtersBtn').textContent = '☰ Filtres' + (act.length ? ` (${act.length})` : '');
+}
+
+// favourites and hidden listings: kept on the computer too, so the PC and the phone share them
+const SERVED = location.protocol.startsWith('http');
+if (SERVED) document.body.classList.add('served');
+function pushPerso() {
+  if (!SERVED) return;
+  fetch('api/perso', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({favs: [...favs], hidden: [...hidden]})}).catch(() => {});
+}
+if (SERVED) fetch('api/perso').then(r => r.ok ? r.json() : null).then(p => {
+  if (!p) return;
+  const synced = store.get('persoSync', false);
+  if (synced && p.maj) { favs = new Set(p.favs || []); hidden = new Set(p.hidden || []); }
+  else { (p.favs || []).forEach(x => favs.add(x)); (p.hidden || []).forEach(x => hidden.add(x)); pushPerso(); }
+  store.set('favs', [...favs]); store.set('hidden', [...hidden]); store.set('persoSync', true);
+  update();
+}).catch(() => {});
+
+// notifications: the filters of this page, saved on the computer, decide what reaches the phone
+function notifFilters(actif = true) {
+  const all = Object.keys(LABELS);
+  return {actif, prix_min: F.pmin, prix_max: F.pmax, type: F.type, plus: F.typePlus, type_max: MAXR,
+          meuble: F.meuble, meuble_inconnu: F.meubleInconnu, surface_min: F.smin,
+          trajet_max: TR ? F.tmax : 0, trajet_mode: F.tripMode, marche_max: TP ? F.walk : 0, lignes: F.lines,
+          quartiers: F.districts, sites: F.sources.length < all.length ? F.sources : [],
+          score_min: HAS_IA ? +$('notifScore').value : 0, sans_alerte: HAS_IA && F.noAlert, sans_court_terme: F.noShort,
+          equipements: F.feats, baisses_prix: $('notifDrops').checked};
+}
+function showNotif(st) {
+  if (!st) return;
+  const when = st.filtres && st.filtres.enregistre ? new Date(st.filtres.enregistre).toLocaleString('fr-FR', {dateStyle: 'short', timeStyle: 'short'}) : '';
+  $('notifNow').replaceChildren(`${VILLE.nom} : `, el('b', {}, st.resume), when ? ` (réglé le ${when})` : '');
+  if (st.filtres && st.filtres.score_min != null) $('notifScore').value = String(st.filtres.score_min);
+  if (st.filtres && st.filtres.baisses_prix != null) $('notifDrops').checked = st.filtres.baisses_prix;
+  fetch('/api/notifications').then(r => r.ok ? r.json() : null).then(j => {
+    const o = ((j && j.villes) || []).filter(v => v.id !== DATA.recherche);
+    $('notifOthers').replaceChildren(...o.map(v => el('div', {}, `${v.nom} : ${v.resume}`)));
+  }).catch(() => {});
+}
+function saveNotif(body, msg) {
+  fetch('api/notifications', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    .then(r => r.json()).then(st => { showNotif(st); $('notifNow').append(el('div', {class: 'ok'}, msg)); })
+    .catch(() => $('notifNow').append(el('div', {class: 'err'}, 'Enregistrement impossible (serveur injoignable).')));
+}
+if (SERVED) {
+  $('notif').hidden = false;
+  if (!HAS_IA) $('notifScore').closest('label').hidden = true;
+  fetch('api/notifications').then(r => r.ok ? r.json() : null).then(showNotif).catch(() => {});
+  $('notifSave').addEventListener('click', () => saveNotif({filtres: notifFilters()}, '✓ Enregistré : le téléphone ne recevra que ces annonces.'));
+  $('notifAll').addEventListener('click', () => saveNotif({filtres: null}, '✓ Retour au réglage par défaut.'));
+  $('notifOff').addEventListener('click', () => saveNotif({filtres: {actif: false}}, '✓ Plus de notification d’annonce pour cette ville.'));
+  $('notifBtn').addEventListener('click', () => { drawer(true); $('notif').scrollIntoView({behavior: 'smooth', block: 'start'}); });
+}
+
+// the computer's screen: unlocked from the phone (Tailscale only) to pass a captcha over remote desktop
+let pcTimer = null, pcWaiting = [];
+// closed banners, for every city's page (the banner lists the blocks of all cities)
+const pcHidden = () => { try { return JSON.parse(localStorage.getItem('bcnpisos.pcHidden')) || {}; } catch { return {}; } };
+function pcShow(st) {
+  if (!st || !st.autorise) return;
+  document.body.classList.add('pc-ok');
+  const w = st.verifications || [];
+  const txt = w.map(v => `${v.site} (${v.ville})`).join(', ');
+  pcWaiting = w;
+  // the banner can be closed: it comes back only for a new block (another site, or a new alert)
+  const gone = pcHidden();
+  const shown = w.filter(v => gone[v.recherche + '|' + v.site] !== v.depuis);
+  $('pcBtn').classList.toggle('alert', w.length > 0);
+  $('pcBanner').hidden = !shown.length;
+  if (APP) toolbarHeight();
+  if (shown.length) $('pcBannerTxt').replaceChildren('⚠ ', el('b', {}, shown.map(v => `${v.site} (${v.ville})`).join(', ')),
+    shown.length > 1 ? ' demandent une vérification.' : ' demande une vérification.');
+  $('pcWait').textContent = w.length ? `⚠ En attente : ${txt}.` : 'Aucune vérification en attente.';
+  const s = $('pcState');
+  s.className = st.verrouille === true ? 'locked' : st.verrouille === false ? 'open' : '';
+  s.textContent = st.verrouille === true ? '🔒 L’écran est verrouillé' : st.verrouille === false
+    ? '🔓 L’écran est déverrouillé : vous pouvez vous connecter' : 'État de l’écran inconnu';
+  $('pcUnlock').disabled = st.verrouille === false;
+  $('pcLock').disabled = st.verrouille === true;
+}
+const pcLoad = () => fetch('/api/ecran').then(r => r.ok ? r.json() : null).then(pcShow).catch(() => {});
+function pcOpen(open) {
+  $('pcSheet').hidden = !open; $('pcMsg').textContent = '';
+  clearInterval(pcTimer);
+  if (open) { pcLoad(); pcTimer = setInterval(pcLoad, 5000); }
+}
+function pcAct(action) {
+  $('pcUnlock').disabled = $('pcLock').disabled = true;
+  $('pcMsg').textContent = action === 'deverrouiller' ? 'Déverrouillage…' : 'Verrouillage…';
+  fetch('/api/ecran', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Bcn-Pisos': '1'},
+                       body: JSON.stringify({action})})
+    .then(r => r.json().then(j => [r.ok, j]))
+    .then(([ok, j]) => {
+      $('pcMsg').textContent = ok ? (action === 'deverrouiller' ? '✓ Déverrouillé. Ouvrez Windows App.' : '✓ Verrouillé.')
+                                  : `Échec : ${j.erreur || 'la commande n’a pas marché'}.`;
+      setTimeout(pcLoad, 1200);
+    })
+    .catch(() => { $('pcMsg').textContent = 'Serveur injoignable.'; pcLoad(); });
+}
+if (SERVED) {
+  pcLoad(); setInterval(() => { if ($('pcSheet').hidden) pcLoad(); }, 60000);
+  $('pcBtn').addEventListener('click', () => pcOpen(true));
+  $('pcBannerBtn').addEventListener('click', () => pcOpen(true));
+  $('pcClose').addEventListener('click', () => pcOpen(false));
+  $('pcBannerX').addEventListener('click', () => {
+    const gone = {};
+    pcWaiting.forEach(v => { gone[v.recherche + '|' + v.site] = v.depuis; });
+    try { localStorage.setItem('bcnpisos.pcHidden', JSON.stringify(gone)); } catch {}
+    $('pcBanner').hidden = true;
+    if (APP) toolbarHeight();
+  });
+  $('pcSheet').addEventListener('click', e => { if (e.target === $('pcSheet')) pcOpen(false); });
+  $('pcUnlock').addEventListener('click', () => pcAct('deverrouiller'));
+  $('pcLock').addEventListener('click', () => pcAct('verrouiller'));
+}
+
+function update() {
+  store.set('filters', F);
+  syncUi();
+  const items = filtered();
+  $('count').textContent = `${items.length} annonce${items.length > 1 ? 's' : ''}`;
+  $('asideClose').textContent = `Voir les ${items.length} annonce${items.length > 1 ? 's' : ''}`;
+  if (APP) toolbarHeight();
+  const box = $('cards'); box.replaceChildren();
+  pending = [];
+  if (F.view === 'map-only') { drawMap(items); styleLines(); showActive(); if (map) setTimeout(() => map.invalidateSize(), 50); return; }
+  if (!items.length) box.append(el('div', {class: 'empty'}, L_.length ? 'Aucune annonce ne correspond à ces filtres.'
+    : 'Aucune annonce pour l’instant. Lancez une recherche (bouton en haut, ou « python -m bcn_pisos »).'));
+  // the cards are made as the list is scrolled (300 at once are slow on a phone)
+  pending = [];
+  let head = null;
+  const perDay = {};
+  if (F.sort === 'new') items.forEach(x => { const h = dayBucket(x)[0]; perDay[h] = (perDay[h] || 0) + 1; });
+  items.forEach(d => {
+    if (F.sort === 'new') {
+      const [h, sub] = dayBucket(d);
+      if (h !== head) {
+        head = h;
+        const n = perDay[h];
+        pending.push(() => el('div', {class: 'dayhead' + (h === 'Aujourd’hui' || h === 'Hier' ? ' fresh' : '')}, h,
+          el('small', {}, [`${n} annonce${n > 1 ? 's' : ''}`, sub].filter(Boolean).join(' · '))));
+      }
+    }
+    pending.push(() => card(d));
+  });
+  box.append(sentinel);
+  renderMore(60);
+  showActive();
+  if (F.view === 'list-only') return;          // the map is drawn when it is shown
+  drawMap(items);
+  styleLines();
+  if (map) setTimeout(() => map.invalidateSize(), 50);
+}
+
+function exportCsv() {
+  const cols = ['ia_score', 'ia_resume', 'ia_alertes', 'court_terme', 'price', 'price_m2', 'trajet_min', 'trajet_tc_min', 'trajet_tc', 'trajet_velo_min', 'trajet_km', 'arret', 'marche_min', 'meuble', 'rooms', 'size', 'bathrooms', 'floor', 'district', 'neighborhood', 'address', 'title', 'source', 'url', 'apparue', 'apparue_avant', 'first_seen'];
+  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const val = (d, c) => c === 'ia_score' ? d.ia && d.ia.score : c === 'ia_resume' ? d.ia && d.ia.resume
+    : c === 'ia_alertes' ? d.ia && (d.ia.alertes || []).join(' | ')
+    : c === 'trajet_tc_min' ? d.itineraire && d.itineraire.tc && d.itineraire.tc.minutes
+    : c === 'trajet_tc' ? d.itineraire && d.itineraire.tc && d.itineraire.tc.trajet
+    : c === 'trajet_velo_min' ? d.itineraire && d.itineraire.velo && d.itineraire.velo.minutes
+    : c === 'arret' ? walkOf(d) && walkOf(d).arret : c === 'marche_min' ? walkOf(d) && walkOf(d).minutes : d[c];
+  const rows = [cols.join(';'), ...filtered().map(d => cols.map(c => esc(val(d, c))).join(';'))];
+  const blob = new Blob(['﻿' + rows.join('\n')], {type: 'text/csv;charset=utf-8'});
+  const a = el('a', {href: URL.createObjectURL(blob), download: `appartements-${norm(VILLE.nom).replace(/[^a-z0-9]+/g, '-')}.csv`});
+  document.body.append(a); a.click(); a.remove();
+}
+
+update();
+})();
+</script>
+</body>
+</html>

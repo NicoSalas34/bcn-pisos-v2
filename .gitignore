@@ -1,0 +1,14 @@
+data/
+pages/
+tableau_*.html
+__pycache__/
+.venv/
+# secrets and plaintext personal data: never in the public repository
+.cle
+*.cle
+config.yaml
+.env
+*.jks
+*.keystore
+android/cle/
+android/build/

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Refuses any commit that would put a secret or plaintext personal data in the (public) repository.
+# Installed by: ln -sf ../../outils/pre-commit .git/hooks/pre-commit
+fail=0
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+for f in $staged; do
+  case "$f" in
+    config.yaml|.cle|*.cle|.env|*.jks|*.keystore|*.sqlite|*.db) echo "BLOQUÉ : $f ne doit jamais être committé"; fail=1;;
+  esac
+done
+diff=$(git diff --cached -U0 --diff-filter=ACMR)
+if printf '%s' "$diff" | grep -qE 'sk-ant-[A-Za-z0-9_-]{10}|gh[pousr]_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|-----BEGIN [A-Z ]*PRIVATE KEY'; then
+  echo "BLOQUÉ : une clé API / un jeton semble présent dans les modifications"; fail=1
+fi
+if [ -f .cle ] && printf '%s' "$diff" | grep -qF "$(tr -d '\n' < .cle)"; then
+  echo "BLOQUÉ : la clé de chiffrement (.cle) apparaît dans les modifications"; fail=1
+fi
+exit $fail

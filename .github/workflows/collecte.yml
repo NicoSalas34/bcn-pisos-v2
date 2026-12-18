@@ -1,0 +1,104 @@
+# Every 30 minutes: reads the sites that accept programs, has the new listings scored by Claude (Haiku),
+# and saves everything, encrypted, on the `donnees` branch (a single commit, replaced each time).
+#
+# Security (this repository is meant to be public):
+#  - two jobs: `collecter` holds the secrets but only a read-only token; `publier` holds the write
+#    token but no secret and runs no Python package, it only pushes files that are already encrypted;
+#  - each secret is in the env of the step that needs it only (the Anthropic key: the scoring step);
+#  - the full log is encrypted into the `donnees` branch; this public log only shows counts;
+#  - the only artifact passed between the two jobs holds encrypted files (kept 1 day);
+#  - scheduled runs only once the repository is public (free minutes); before that, by hand only.
+name: Collecte
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: collecte
+  cancel-in-progress: false
+jobs:
+  collecter:
+    if: github.event_name != 'schedule' || !github.event.repository.private
+    runs-on: ubuntu-latest
+    environment: collecte
+    timeout-minutes: 40
+    env:
+      TZ: Europe/Paris     # same clock as the listings' dates (and as the phone)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Données précédentes (branche donnees)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: donnees
+          path: _branche
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install --require-hashes --no-deps -r requirements.txt > /dev/null
+      - name: Déchiffrement des données
+        env:
+          BCN_CLE: ${{ secrets.BCN_CLE }}
+        run: python -m outils.donnees charger _branche data
+      - name: Lecture des sites
+        env:
+          BCN_CLE: ${{ secrets.BCN_CLE }}
+          BCN_CI: "1"
+        run: |
+          python -m bcn_pisos recherche --sans-ia --no-open >> journal.txt 2>&1 \
+            || echo "recherche : erreur (détail dans le journal chiffré)"
+      - name: Tri par IA
+        env:
+          BCN_CLE: ${{ secrets.BCN_CLE }}
+          BCN_CI: "1"
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python -m bcn_pisos ia --no-open >> journal.txt 2>&1 \
+            || echo "IA : erreur (détail dans le journal chiffré)"
+      - name: Résumé
+        env:
+          BCN_CLE: ${{ secrets.BCN_CLE }}
+        run: python -m outils.donnees resume
+      - name: Chiffrement
+        env:
+          BCN_CLE: ${{ secrets.BCN_CLE }}
+        run: |
+          python -m outils.donnees sauver data _branche _sortie
+          python -m outils.donnees exporter _sortie _branche
+          python -m outils.donnees journal journal.txt _sortie
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: donnees-chiffrees
+          path: _sortie/
+          retention-days: 1
+          if-no-files-found: error
+
+  publier:
+    needs: collecter
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: donnees-chiffrees
+          path: _sortie
+      - name: Remplacement de la branche donnees (un seul commit)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPOT: ${{ github.repository }}
+        run: |
+          cd _sortie
+          git init -q -b donnees
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "données du $(date -u +%Y-%m-%dT%H:%MZ)"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            push -q -f "https://github.com/$DEPOT.git" donnees
+          ls -la | awk 'NR>1 {print $5, $9}'

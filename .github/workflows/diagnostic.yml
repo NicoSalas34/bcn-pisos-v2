@@ -1,0 +1,32 @@
+# Checks the secrets (Gmail, Anthropic) without printing them; see outils/diagnostic.py.
+# The only artifact is encrypted with BCN_CLE.
+name: Diagnostic des secrets
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    environment: collecte
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install --require-hashes --no-deps -r requirements.txt
+      - name: Diagnostic
+        env:
+          BCN_CLE: ${{ secrets.BCN_CLE }}
+          GMAIL_ADRESSE: ${{ secrets.GMAIL_ADRESSE }}
+          GMAIL_MOT_DE_PASSE: ${{ secrets.GMAIL_MOT_DE_PASSE }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python -m outils.diagnostic
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: courriels-chiffres
+          path: diagnostic/courriels.tar.chiffre
+          retention-days: 1
