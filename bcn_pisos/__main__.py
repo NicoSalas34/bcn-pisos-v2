@@ -38,7 +38,8 @@ def run_search(cfg: dict, only: list[str] | None, pages: int | None, save_html: 
     sources = {n: m for n, m in for_country(ville.get("pays") or "es").items()
                if (n in only if only else (cfg["sources"].get(n) or {}).get("actif", True))}
     if os.environ.get("BCN_CI"):          # cloud collector: never Chrome, never the claude command
-        sources = {n: m for n, m in sources.items() if n in DIRECTES}
+        from .tri import sites_verifiables
+        sources = {n: m for n, m in sources.items() if n in sites_verifiables()}
         chrome = None
     if veille and chrome is not None:     # a site that asked for a captcha, or is read less often
         sources = {n: m for n, m in sources.items() if not chrome.handles(n) or chrome.due(n)}
@@ -181,12 +182,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m bcn_pisos",
                                  description="Recherche d'appartements à louer (une ou plusieurs villes)")
     ap.add_argument("commande", nargs="?", default="recherche",
-                    choices=["recherche", "tableau", "demo", "serveur", "ia", "courriels"],
+                    choices=["recherche", "tableau", "demo", "serveur", "ia", "courriels", "tri"],
                     help="recherche (défaut) : récupère les annonces, les fait noter par l'IA puis génère "
                          "le tableau de bord ; tableau : régénère seulement le tableau ; "
                          "ia : fait noter par l'IA les annonces sans avis ; demo : tableau avec données fictives ; "
                          "serveur : sert le tableau sur le réseau local et relance les recherches ; "
-                         "courriels : lit les alertes e-mail des sites (boîte GMAIL_ADRESSE)")
+                         "courriels : lit les alertes e-mail des sites (boîte GMAIL_ADRESSE) ; "
+                         "tri : retire les annonces sans doute louées (collecte cloud)")
     ap.add_argument("-c", "--config", default="config.yaml")
     ap.add_argument("-r", "--recherche", help="recherche(s) à lancer, séparées par des virgules "
                                               "(défaut : toutes celles de config.yaml)")
@@ -227,6 +229,11 @@ def main(argv=None):
     if args.commande == "courriels":
         from .courriels import importer
         importer(cfg, [all_searches[p] for p in wanted])
+        return 0
+
+    if args.commande == "tri":
+        from .tri import trier_tout
+        trier_tout([all_searches[p] for p in wanted])
         return 0
 
     if args.commande == "demo":

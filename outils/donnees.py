@@ -31,7 +31,7 @@ from bcn_pisos import coffre
 
 GROUPES = {
     "donnees": lambda p: p.suffix == ".sqlite" and p.name != "demo.sqlite"
-                         or p.name in ("geocache.json", "courriels.json") or p.name.startswith("itineraires_"),
+                         or p.name in ("geocache.json", "courriels.json", "idealista_api.json") or p.name.startswith("itineraires_"),
     "transports": lambda p: p.name.startswith("transports_") and p.suffix == ".json",
 }
 
@@ -225,6 +225,10 @@ def resume(config: str = "config.yaml") -> None:
         if mails:
             print(f"  alertes e-mail : {mails.get('gardees', 0)} annonces gardées sur {mails.get('trouvees', 0)},"
                   f" {mails.get('nouvelles', 0)} nouvelles, {mails.get('retirees', 0)} retirées")
+        tri = store.get_meta("tri") or {}
+        if tri:
+            print(f"  tri : {tri.get('trop_anciennes', 0)} retirées (trop anciennes),"
+                  f" {tri.get('sans_nouvelles', 0)} retirées (sans nouvelles)")
         ia = store.get_meta("ia") or {}
         if ia:
             print(f"  IA : {ia.get('statut')}, {ia.get('notees', 0)} notées, {ia.get('restantes', 0)} restantes,"

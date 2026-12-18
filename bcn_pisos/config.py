@@ -27,7 +27,7 @@ DEFAULTS = {
         "mots_exclus": [],
     },
     "sources": {
-        "idealista": {"actif": True, "max_pages": 2, "centre": "41.3874,2.1686", "distance": 7000,
+        "idealista": {"actif": True, "max_pages": 1, "intervalle_api_heures": 8, "centre": "41.3874,2.1686", "distance": 7000,
                       "dossier_pages": "data/idealista", "jours_avant_retrait": 7,
                       "via_chrome": False, "pages_chrome": 3, "modele_chrome": "haiku",
                       "fiches_chrome": 12, "lancer_chrome": True, "attente_chrome": 8,
@@ -58,6 +58,8 @@ DEFAULTS = {
         "lamy": {"actif": True, "max_pages": 2, "fiches_max": 10},
         "courreau": {"actif": True, "max_pages": 3, "fiches_max": 10},
     },
+    # withdrawal of the listings that are probably let (tri.py)
+    "tri": {"age_max_jours": 30, "jours_sans_nouvelles": 10, "age_max_tous_sites": False},
     # public transport near each listing (OpenStreetMap): tram, metro, train, bus
     "transports": {"types": [], "marche_max_min": 10, "exiger": False, "jours_cache": 30},
     "ville": {},

@@ -52,7 +52,7 @@ PORTAILS = [
 SOURCES_COURRIEL = [p[0] for p in PORTAILS]
 
 JOURS_LUS = 7              # e-mails of the last N days are looked at (each one read once)
-JOURS_RETRAIT = 10         # a listing no e-mail has mentioned for N days is withdrawn
+JOURS_RETRAIT = 10         # a listing no e-mail has mentioned for N days is withdrawn (also tri.py)
 MAX_RESOLUTIONS = 120      # tracker links followed per run, at most
 
 _PRIX = re.compile(r"(\d{1,3}(?:[.\s\u202f\xa0]\d{3})+|\d{3,5})(?:,\d{1,2})?\s*€")
@@ -484,10 +484,6 @@ def importer(cfg_global: dict, recherches: list[dict], messages=None, resoudre=N
                 ecartees = ", ".join(f"{v} {k}" for k, v in r["ecartees"].items())
                 print(f"  {p['ville']['nom']} · {source} : {r['trouvees']} lues, {r['gardees']} gardées,"
                       f" {r.get('nouvelles', 0)} nouvelles" + (f" (écartées : {ecartees})" if ecartees else ""))
-            else:                       # no e-mail about them lately: withdrawn after N days
-                from .importer import cutoff
-                p.setdefault("sources", {}).setdefault(source, {})["jours_avant_retrait"] = JOURS_RETRAIT
-                entree["retirees"] += store.deactivate_missing(source, cutoff(p, source, now(), JOURS_RETRAIT))
         store.set_meta("courriels", {**entree, "date": now()})
         rapport["recherches"][p["_id"]] = entree
         if found:

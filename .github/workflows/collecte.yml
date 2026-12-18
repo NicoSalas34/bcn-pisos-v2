@@ -51,6 +51,9 @@ jobs:
         env:
           BCN_CLE: ${{ secrets.BCN_CLE }}
           BCN_CI: "1"
+          # official Idealista API (empty until the keys are granted and saved as secrets)
+          IDEALISTA_API_KEY: ${{ secrets.IDEALISTA_API_KEY }}
+          IDEALISTA_API_SECRET: ${{ secrets.IDEALISTA_API_SECRET }}
         run: |
           python -m bcn_pisos recherche --sans-ia --no-open >> journal.txt 2>&1 \
             || echo "recherche : erreur (détail dans le journal chiffré)"
@@ -63,6 +66,13 @@ jobs:
         run: |
           python -m bcn_pisos courriels --no-open >> journal.txt 2>&1 \
             || echo "courriels : erreur (détail dans le journal chiffré)"
+      - name: Tri des annonces (retrait de celles sans doute louées)
+        env:
+          BCN_CLE: ${{ secrets.BCN_CLE }}
+          BCN_CI: "1"
+        run: |
+          python -m bcn_pisos tri --no-open >> journal.txt 2>&1 \
+            || echo "tri : erreur (détail dans le journal chiffré)"
       - name: Tri par IA
         env:
           BCN_CLE: ${{ secrets.BCN_CLE }}

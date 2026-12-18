@@ -233,9 +233,23 @@ def fetch(cfg: dict, session, **_) -> list[Listing]:
 
 
 def fetch_api(cfg: dict, key: str, secret: str) -> list[Listing]:
+    """At most one reading every `intervalle_api_heures` (the API access has a small monthly
+    quota): 3 a day x 1 page = about 90 calls a month. Newest first, so one page is enough."""
+    import json
     src = cfg["sources"][NAME]
     crit = cfg["recherche"]
     timeout = cfg["reseau"]["timeout"]
+    etat_f = resolve(cfg, "data/idealista_api.json")
+    etat = json.loads(etat_f.read_text()) if etat_f.exists() else {}
+    heures = float(src.get("intervalle_api_heures") or 0)
+    if heures and etat.get("derniere"):
+        prochaine = datetime.fromisoformat(etat["derniere"]) + timedelta(hours=heures)
+        if datetime.now() < prochaine:
+            raise SourceNotConfigured(f"API lue à {etat['derniere'][11:16]}, prochaine lecture après "
+                                      f"{prochaine.strftime('%H:%M')} (quota mensuel)")
+    etat["derniere"] = datetime.now().isoformat(timespec="seconds")
+    etat_f.parent.mkdir(parents=True, exist_ok=True)
+    etat_f.write_text(json.dumps(etat))
     token = _token(key, secret, timeout)
 
     params = {
