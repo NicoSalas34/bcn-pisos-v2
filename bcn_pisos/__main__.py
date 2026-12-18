@@ -181,11 +181,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="python -m bcn_pisos",
                                  description="Recherche d'appartements à louer (une ou plusieurs villes)")
     ap.add_argument("commande", nargs="?", default="recherche",
-                    choices=["recherche", "tableau", "demo", "serveur", "ia"],
+                    choices=["recherche", "tableau", "demo", "serveur", "ia", "courriels"],
                     help="recherche (défaut) : récupère les annonces, les fait noter par l'IA puis génère "
                          "le tableau de bord ; tableau : régénère seulement le tableau ; "
                          "ia : fait noter par l'IA les annonces sans avis ; demo : tableau avec données fictives ; "
-                         "serveur : sert le tableau sur le réseau local et relance les recherches")
+                         "serveur : sert le tableau sur le réseau local et relance les recherches ; "
+                         "courriels : lit les alertes e-mail des sites (boîte GMAIL_ADRESSE)")
     ap.add_argument("-c", "--config", default="config.yaml")
     ap.add_argument("-r", "--recherche", help="recherche(s) à lancer, séparées par des virgules "
                                               "(défaut : toutes celles de config.yaml)")
@@ -221,6 +222,11 @@ def main(argv=None):
         scfg = cfg["serveur"]
         serve(cfg, run_search, build_dashboard, args.hote or scfg["hote"], args.port or scfg["port"],
               args.chercher, run_ia)
+        return 0
+
+    if args.commande == "courriels":
+        from .courriels import importer
+        importer(cfg, [all_searches[p] for p in wanted])
         return 0
 
     if args.commande == "demo":

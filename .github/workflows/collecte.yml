@@ -1,10 +1,12 @@
-# Every 30 minutes: reads the sites that accept programs, has the new listings scored by Claude (Haiku),
+# Every 30 minutes: reads the sites that accept programs and the portals' alert e-mails (Gmail, IMAP),
+# has the new listings scored by Claude (Haiku),
 # and saves everything, encrypted, on the `donnees` branch (a single commit, replaced each time).
 #
 # Security (this repository is meant to be public):
 #  - two jobs: `collecter` holds the secrets but only a read-only token; `publier` holds the write
 #    token but no secret and runs no Python package, it only pushes files that are already encrypted;
-#  - each secret is in the env of the step that needs it only (the Anthropic key: the scoring step);
+#  - each secret is in the env of the step that needs it only (the Anthropic key: the scoring step;
+#    the Gmail app password: the e-mail step);
 #  - the full log is encrypted into the `donnees` branch; this public log only shows counts;
 #  - the only artifact passed between the two jobs holds encrypted files (kept 1 day);
 #  - scheduled runs only once the repository is public (free minutes); before that, by hand only.
@@ -52,6 +54,15 @@ jobs:
         run: |
           python -m bcn_pisos recherche --sans-ia --no-open >> journal.txt 2>&1 \
             || echo "recherche : erreur (détail dans le journal chiffré)"
+      - name: Alertes reçues par e-mail
+        env:
+          BCN_CLE: ${{ secrets.BCN_CLE }}
+          BCN_CI: "1"
+          GMAIL_ADRESSE: ${{ secrets.GMAIL_ADRESSE }}
+          GMAIL_MOT_DE_PASSE: ${{ secrets.GMAIL_MOT_DE_PASSE }}
+        run: |
+          python -m bcn_pisos courriels --no-open >> journal.txt 2>&1 \
+            || echo "courriels : erreur (détail dans le journal chiffré)"
       - name: Tri par IA
         env:
           BCN_CLE: ${{ secrets.BCN_CLE }}

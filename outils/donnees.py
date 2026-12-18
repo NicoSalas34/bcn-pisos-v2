@@ -31,7 +31,7 @@ from bcn_pisos import coffre
 
 GROUPES = {
     "donnees": lambda p: p.suffix == ".sqlite" and p.name != "demo.sqlite"
-                         or p.name == "geocache.json" or p.name.startswith("itineraires_"),
+                         or p.name in ("geocache.json", "courriels.json") or p.name.startswith("itineraires_"),
     "transports": lambda p: p.name.startswith("transports_") and p.suffix == ".json",
 }
 
@@ -206,6 +206,11 @@ def resume(config: str = "config.yaml") -> None:
     from bcn_pisos.config import load_config, profiles, resolve
     from bcn_pisos.store import Store
     cfg = load_config(config)
+    etat = resolve(cfg, "data/courriels.json")
+    if etat.exists():
+        d = json.loads(etat.read_text()).get("dernier") or {}
+        print(f"boîte d'alertes : {d.get('messages', 0)} e-mails lus, {d.get('alertes', 0)} avec des annonces"
+              + (f", {d['en_attente']} en attente" if d.get("en_attente") else ""))
     for i, p in enumerate(profiles(cfg).values(), 1):
         store = Store(resolve(p, p["sortie"]["base"]))
         run = store.last_run() or {}
@@ -216,6 +221,10 @@ def resume(config: str = "config.yaml") -> None:
         prix = sum(e.get("prix_modifies", 0) or 0 for e in sources)
         print(f"recherche {i} : {actives} annonces actives, sites {ok}/{len(sources)} ok,"
               f" {nouvelles} nouvelles, {prix} prix modifiés")
+        mails = store.get_meta("courriels") or {}
+        if mails:
+            print(f"  alertes e-mail : {mails.get('gardees', 0)} annonces gardées sur {mails.get('trouvees', 0)},"
+                  f" {mails.get('nouvelles', 0)} nouvelles, {mails.get('retirees', 0)} retirées")
         ia = store.get_meta("ia") or {}
         if ia:
             print(f"  IA : {ia.get('statut')}, {ia.get('notees', 0)} notées, {ia.get('restantes', 0)} restantes,"
