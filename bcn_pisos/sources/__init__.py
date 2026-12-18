@@ -37,7 +37,8 @@ SOURCES = {
 
 # Sites read with plain HTTP, no browser: the only ones the cloud collector (BCN_CI=1) reads.
 # The others refuse programs; in the v2 they arrive through their own alert e-mails.
-DIRECTES = {"fotocasa", "habitaclia", "pisos", "wallapop", "enalquiler", "bienici", "locservice", "paruvendu",
+# Wallapop: refuses GitHub's servers (HTTP 403, 2026-12-18), so not in the cloud collector.
+DIRECTES = {"fotocasa", "habitaclia", "pisos", "enalquiler", "bienici", "locservice", "paruvendu",
             "entreparticuliers", "foncia", "orpi", "laforet", "century21", "citya", "guyhoquet", "era", "lamy",
             "courreau"}
 
