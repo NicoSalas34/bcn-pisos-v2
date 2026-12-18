@@ -47,6 +47,7 @@ PORTAILS = [
     ("ouestfrance", "ouestfrance-immo.com", {"www.ouestfrance-immo.com", "ouestfrance-immo.com"},
      r"-(\d{5,})\.htm$"),
     ("pap", "pap.fr", {"www.pap.fr", "pap.fr"}, r"-r(\d{5,})/?$"),
+    ("milanuncios", "milanuncios.com", {"www.milanuncios.com", "milanuncios.com"}, r"-(\d{6,})\.htm$"),
     ("leboncoin", "leboncoin.fr", {"www.leboncoin.fr", "leboncoin.fr"}, r"/(?:ad/)?[a-z_]+/(\d{6,})"),
 ]
 SOURCES_COURRIEL = [p[0] for p in PORTAILS]
